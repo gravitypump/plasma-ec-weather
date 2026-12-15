@@ -26,6 +26,7 @@ Item {
     property int windChillMode: 0          // 0 auto (November-March), 1 on, 2 off
     property bool showAqhi: false
     property bool showNormals: false
+    property bool showSunCountdown: false   // "Sunset in 2 h 10 min" in the footer
     property bool brightText: false
     property bool clickOpensBrowser: true
 
@@ -189,6 +190,7 @@ Item {
             error: view.wxError
             updateVersion: view.updateVersion
             nowMs: view.nowMs
+            showSun: view.showSunCountdown
             onRefreshRequested: view.refreshRequested()
             onUpdateClicked: view.updateClicked()
         }

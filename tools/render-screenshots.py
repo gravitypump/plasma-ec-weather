@@ -67,6 +67,7 @@ SETTINGS = [
         cfg_windChillMode: 0; cfg_windChillModeDefault: 0
         cfg_showAqhi: true; cfg_showAqhiDefault: false
         cfg_showNormals: true; cfg_showNormalsDefault: false
+        cfg_showSunCountdown: false; cfg_showSunCountdownDefault: false
         cfg_brightText: false; cfg_brightTextDefault: false
         cfg_clickOpensBrowser: true; cfg_clickOpensBrowserDefault: true
     }""", None),
@@ -77,7 +78,7 @@ SETTINGS = [
         Settings.AboutView {
             id: about
             x: 20; y: 20; width: parent.width - 40
-            installedVersion: "2.00"
+            installedVersion: "2.01"
             latestVersion: "2.10"
             latestNotes: "\u2022 Sample release notes for the screenshot\n\u2022 Shown here when a newer version is published"
             latestUrl: "https://github.com/gravitypump/plasma-gp-weather/releases"
@@ -150,6 +151,7 @@ Item {
         windChillMode: h.mode === "extras" ? 1 : 0
         showAqhi: h.mode === "extras"
         showNormals: h.mode === "extras"
+        showSunCountdown: h.mode === "extras"
     }
     Component.onCompleted: {
         if (mode.indexOf("detail") === 0) v.showDay(Number(mode.substr(6)))

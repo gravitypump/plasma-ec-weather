@@ -17,6 +17,7 @@ KCM.SimpleKCM {
     property int cfg_windChillMode
     property bool cfg_showAqhi
     property bool cfg_showNormals
+    property bool cfg_showSunCountdown
     property bool cfg_brightText
     property bool cfg_clickOpensBrowser
     property int cfg_fixtureMode
@@ -39,6 +40,7 @@ KCM.SimpleKCM {
     property int cfg_windChillModeDefault
     property bool cfg_showAqhiDefault
     property bool cfg_showNormalsDefault
+    property bool cfg_showSunCountdownDefault
     property bool cfg_brightTextDefault
     property bool cfg_clickOpensBrowserDefault
     property int cfg_fixtureModeDefault

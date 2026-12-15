@@ -25,6 +25,8 @@
     <entry name="showAqhi" type="Bool"><default>false</default></entry>
     <!-- Normal high/low for the date, as one quiet line in current conditions. -->
     <entry name="showNormals" type="Bool"><default>false</default></entry>
+    <!-- "Sunrise in 8 h 7 min" / "Sunset in …" at the end of the footer. -->
+    <entry name="showSunCountdown" type="Bool"><default>false</default></entry>
     <!-- Lighter secondary and tertiary text, for TVs and bright rooms. -->
     <entry name="brightText" type="Bool"><default>false</default></entry>
     <!-- Whether a click on empty card space opens weather.gc.ca (day cards, alerts and the footer always work). -->

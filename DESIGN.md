@@ -170,6 +170,7 @@ The **Display** page (`ConfigDisplay.qml`) holds eight keys, all passed from `ma
 | `windChillMode` | Int, 0 | `windChillMode` | wind chill chip: 0 Auto (November to March), 1 On, 2 Off |
 | `showAqhi` | Bool, false | `showAqhi` | also read by `WeatherSource`, which makes the extra AQHI request |
 | `showNormals` | Bool, false | `showNormals` | one "Normal 2° / −6°" line in current conditions |
+| `showSunCountdown` | Bool, false | `showSunCountdown` | "Sunset in 2 h 10 min" after the update time in the footer |
 | `brightText` | Bool, false | `brightText` | lighter secondary and tertiary text colours |
 | `clickOpensBrowser` | Bool, true | `clickOpensBrowser` | false: clicks on empty card space do nothing |
 
@@ -189,7 +190,8 @@ its space.
 card. It is not a setting.
 
 **Footer.** Shows the data age ("updated 12 min ago", "updated 2 h ago") instead of a clock time, plus the next
-sun event. The update part is never elided first; the station name shortens first.
+sun event when `showSunCountdown` is on (off by default). The update part is never elided first; the station
+name shortens first, then the sun countdown drops out.
 
 **Fonts.** `contents/fonts/` holds IBM Plex Sans Light, Regular, Medium, SemiBold and Bold, copied unmodified
 (the OFL Reserved Font Name rules out renamed or subset copies) with `OFL.txt`. `FontLoader` loads them, so the

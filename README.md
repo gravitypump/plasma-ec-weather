@@ -141,11 +141,13 @@ English whichever language you pick.
   two small requests to Environment Canada on each refresh.
 - **Normal high and low**: off by default. Adds one quiet line with the normal high and low for the date ("Normal 2° / −6°"),
   so you can see whether today is warm or cold for the season.
+- **Next sunrise or sunset in the footer**: off by default. Adds "Sunset in 2 h 10 min" (or "Sunrise in …")
+  after the update time.
 - **Brighter small text**: lighter secondary text, for TVs and bright rooms.
 - **Clicking the card opens weather.gc.ca**: on by default. Turn it off to stop stray clicks opening the
   browser; the day cards, alert banner and footer still work.
 
-**On the card:** the footer shows how old the data is ("updated 12 min ago") and the next sunrise or sunset.
+**On the card:** the footer shows how old the data is ("updated 12 min ago").
 The day sheet and the alert sheet close by themselves after a minute without the mouse moving over the card.
 
 **Compact layout:** at sizes of 0.7× and below, the card hides the 24-hour strip and gives the room to the day

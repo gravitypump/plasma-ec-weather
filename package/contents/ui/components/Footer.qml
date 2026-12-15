@@ -1,4 +1,4 @@
-// "Environment Canada · Toronto Pearson · updated 12 min ago · Sunset in 2 h 10 m" plus, on the right, a quiet
+// "Environment Canada · Toronto Pearson · updated 12 min ago", optionally "· Sunset in 2 h 10 min", plus, on the right, a quiet
 // "Update available" link (when a newer release exists) and the status indicator (updating / stale / offline).
 import QtQuick
 import QtQuick.Layouts
@@ -13,6 +13,7 @@ Item {
     property string error: ""
     property string updateVersion: ""      // newer release version, "" when none (or checks are off)
     property double nowMs: Date.now()      // ticked by WeatherView so the age and countdown stay current
+    property bool showSun: false           // the sunrise/sunset countdown (Display setting, off by default)
     signal refreshRequested()
     signal updateClicked()
 
@@ -63,7 +64,7 @@ Item {
             }
             Text {
                 id: sunText
-                readonly property string full: f.model && f.model.current
+                readonly property string full: f.showSun && f.model && f.model.current
                     ? I18n.sunText(f.st.lang, f.model.current.sunrise, f.model.current.sunset, f.nowMs) : ""
                 visible: full !== "" && left.width - timeText.implicitWidth - implicitWidth >= sourceMin.advanceWidth
                 text: full !== "" ? "  ·  " + full : ""

@@ -26,6 +26,7 @@ ConfigPage {
         && cfg_windChillMode === cfg_windChillModeDefault
         && cfg_showAqhi === cfg_showAqhiDefault
         && cfg_showNormals === cfg_showNormalsDefault
+        && cfg_showSunCountdown === cfg_showSunCountdownDefault
         && cfg_brightText === cfg_brightTextDefault
         && cfg_clickOpensBrowser === cfg_clickOpensBrowserDefault
 
@@ -36,6 +37,7 @@ ConfigPage {
         cfg_windChillMode = cfg_windChillModeDefault
         cfg_showAqhi = cfg_showAqhiDefault
         cfg_showNormals = cfg_showNormalsDefault
+        cfg_showSunCountdown = cfg_showSunCountdownDefault
         cfg_brightText = cfg_brightTextDefault
         cfg_clickOpensBrowser = cfg_clickOpensBrowserDefault
     }
@@ -50,6 +52,7 @@ ConfigPage {
         var parts = ["UV " + (names[cfg_uvMode] || "auto"), "wind chill " + (names[cfg_windChillMode] || "auto")]
         if (cfg_showAqhi) parts.push("air quality")
         if (cfg_showNormals) parts.push("normals")
+        if (cfg_showSunCountdown) parts.push("sunrise/sunset")
         if (cfg_brightText) parts.push("brighter text")
         if (!cfg_clickOpensBrowser) parts.push("no browser on click")
         return parts.join("  ·  ")
@@ -261,6 +264,17 @@ ConfigPage {
             Hint {
                 Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
                 text: "Adds one line with the normal high and low for the date, to compare with today."
+            }
+
+            QQC2.CheckBox {
+                objectName: "showSunCountdown"
+                text: "Next sunrise or sunset in the footer"
+                checked: cfg_showSunCountdown
+                onToggled: cfg_showSunCountdown = checked
+            }
+            Hint {
+                Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
+                text: "Adds “Sunset in 2 h 10 min” after the update time. The card always shows today's sunrise and sunset times."
             }
         }
 

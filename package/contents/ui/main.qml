@@ -181,6 +181,7 @@ PlasmoidItem {
         windChillMode: Plasmoid.configuration.windChillMode
         showAqhi: Plasmoid.configuration.showAqhi
         showNormals: Plasmoid.configuration.showNormals
+        showSunCountdown: Plasmoid.configuration.showSunCountdown
         brightText: Plasmoid.configuration.brightText
         clickOpensBrowser: Plasmoid.configuration.clickOpensBrowser
         onRefreshRequested: source.refresh()

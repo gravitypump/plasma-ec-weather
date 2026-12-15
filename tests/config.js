@@ -36,6 +36,7 @@ const NEW = {
     showNormals: ["Bool", "false", "showNormals"],
     brightText: ["Bool", "false", "brightText"],
     clickOpensBrowser: ["Bool", "true", "clickOpensBrowser"],
+    showSunCountdown: ["Bool", "false", "showSunCountdown"],
 };
 for (const [key, [type, def]] of Object.entries(NEW)) {
     ok(entries[key], "main.xml has " + key);
