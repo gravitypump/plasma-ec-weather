@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- EC city page id in the api.weather.gc.ca citypageweather-realtime collection. on-143 = Toronto (obs from Pearson). -->
+    <entry name="cityPageId" type="String"><default>on-143</default></entry>
+    <!-- Alerts are queried with a tiny bbox (minLon,minLat,maxLon,maxLat) inside the City of Toronto alert region (ON61). -->
+    <entry name="alertBbox" type="String"><default>-79.40,43.64,-79.37,43.67</default></entry>
+    <entry name="alertsPageUrl" type="String"><default>https://weather.gc.ca/warnings/report_e.html?ON61</default></entry>
+    <entry name="forecastPageUrl" type="String"><default>https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383</default></entry>
+    <entry name="refreshMinutes" type="Int"><default>15</default></entry>
+    <!-- Test mode: 0 = live, 1 = stub model (fixtures/sample-model.json), 2 = raw fixtures run through the real parser (with sample alerts). -->
+    <entry name="fixtureMode" type="Int"><default>0</default></entry>
+  </group>
+</kcfg>

@@ -1,0 +1,110 @@
+// Full text of every active alert, most severe first, with a link to the
+// Environment Canada warnings page.
+import QtQuick
+import QtQuick.Layouts
+
+Overlay {
+    id: ao
+    property var alerts: []
+    property string alertsUrl: ""
+
+    readonly property var first: alerts && alerts.length ? alerts[0] : null
+    accent: st.alertColour(first ? first.colour : "grey")
+    title: alerts && alerts.length > 1 ? alerts.length + " weather alerts" : (first ? first.title : "Weather alert")
+    subtitle: first && first.area ? first.area : ""
+
+    function show() { open = true; flick.contentY = 0 }
+
+    Flickable {
+        id: flick
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: link.top
+        anchors.bottomMargin: ao.st.px(12)
+        contentHeight: list.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        ColumnLayout {
+            id: list
+            width: flick.width - ao.st.px(12)
+            spacing: ao.st.px(18)
+
+            Repeater {
+                model: ao.alerts ? ao.alerts.length : 0
+                delegate: Item {
+                    id: entry
+                    required property int index
+                    readonly property var a: ao.alerts[index]
+                    readonly property color c: ao.st.alertColour(a.colour)
+                    Layout.fillWidth: true
+                    implicitHeight: col.implicitHeight
+
+                    Rectangle {
+                        width: ao.st.px(4)
+                        height: parent.height
+                        radius: width / 2
+                        color: entry.c
+                    }
+
+                    ColumnLayout {
+                        id: col
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: ao.st.px(16)
+                        spacing: ao.st.px(4)
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: ao.alerts.length > 1
+                            text: entry.a.title
+                            color: ao.st.text
+                            font.family: ao.st.family
+                            font.weight: Font.DemiBold
+                            font.pixelSize: ao.st.fpx(21, 16)
+                            wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: {
+                                var parts = []
+                                if (entry.a.issued) parts.push("Issued " + ao.st.dayTime(entry.a.issued))
+                                if (entry.a.eventEnd) parts.push("until " + ao.st.dayTime(entry.a.eventEnd))
+                                if (ao.alerts.length > 1 && entry.a.area && entry.a.area !== ao.subtitle) parts.push(entry.a.area)
+                                return parts.join("  ·  ")
+                            }
+                            color: entry.c
+                            font.family: ao.st.family
+                            font.weight: Font.Medium
+                            font.pixelSize: ao.st.fpx(15, 14)
+                            wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.topMargin: ao.st.px(4)
+                            text: (entry.a.text || "").replace(/\n{3,}/g, "\n\n")
+                            color: ao.st.text
+                            font.family: ao.st.family
+                            font.pixelSize: ao.st.fpx(18, 15)
+                            lineHeight: 1.18
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    ScrollHint { st: ao.st; flick: flick }
+
+    LinkButton {
+        id: link
+        st: ao.st
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        accent: ao.accent
+        text: "Open on weather.gc.ca"
+        url: ao.alertsUrl
+    }
+}

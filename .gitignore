@@ -1,0 +1,12 @@
+# Local working notes (machine-specific, not published)
+STATUS.md
+
+# Node / editor / OS clutter
+node_modules/
+*.swp
+.DS_Store
+__pycache__/
+
+# Output of tests/live.js and tools/render-screenshots.py scratch runs
+tests/out/
+tools/out/

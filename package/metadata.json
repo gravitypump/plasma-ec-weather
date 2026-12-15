@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "gravitypump"
+            }
+        ],
+        "Category": "Environment and Weather",
+        "Description": "Environment Canada forecast: current conditions, hourly, 5-day outlook with chance of precipitation and rain/snow amounts, and weather alerts.",
+        "Icon": "weather-few-clouds",
+        "Id": "io.github.gravitypump.ecweather",
+        "License": "GPL-2.0+",
+        "Name": "EC Weather",
+        "Version": "1.0",
+        "Website": "https://github.com/gravitypump/plasma-ec-weather",
+        "BugReportUrl": "https://github.com/gravitypump/plasma-ec-weather/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
