@@ -15,4 +15,9 @@ ConfigModel {
         icon: "mark-location"
         source: "ConfigLocation.qml"
     }
+    ConfigCategory {
+        name: "Size"
+        icon: "transform-scale"
+        source: "ConfigSize.qml"
+    }
 }

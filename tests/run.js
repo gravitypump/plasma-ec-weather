@@ -273,5 +273,41 @@ eq([U.ago("2027-01-01T00:00:00Z", Date.parse("2027-01-01T00:00:20Z")), U.ago("20
     U.ago("2027-01-01T00:00:00Z", Date.parse("2027-01-01T03:00:00Z")), U.ago("2027-01-01T00:00:00Z", Date.parse("2027-01-03T00:00:00Z")), U.ago("", 0)],
     ["just now", "5 minutes ago", "3 hours ago", "2 days ago", "never"], "ago");
 
+// ---------------------------------------------------------------- 10. size setting
+const SZ = lib.loadQmlLib("code/sizing.js");
+eq([SZ.clamp(1), SZ.clamp(0.5), SZ.clamp(1.5), SZ.clamp(0.3), SZ.clamp(9), SZ.clamp(0.7000000001), SZ.clamp(1.04), SZ.clamp(1.05)],
+    [1, 0.5, 1.5, 0.5, 1.5, 0.7, 1, 1.1], "clamp: range and 0.1 steps");
+eq([SZ.clamp(undefined), SZ.clamp(null), SZ.clamp(""), SZ.clamp("abc"), SZ.clamp(NaN), SZ.clamp("1.2")],
+    [1, 1, 1, 1, 1, 1.2], "clamp: junk gives 1, numeric strings read");
+eq([SZ.step(1, 1), SZ.step(1, -1), SZ.step(1.5, 1), SZ.step(0.5, -1), SZ.step(0.7, 1)], [1.1, 0.9, 1.5, 0.5, 0.8], "step stays on 0.1s in range");
+eq([SZ.cardSize(1), SZ.cardSize(0.5), SZ.cardSize(1.5), SZ.cardSize(0.7)],
+    [{ width: 700, height: 560 }, { width: 350, height: 280 }, { width: 1050, height: 840 }, { width: 490, height: 392 }], "cardSize");
+eq([SZ.label(1), SZ.label(0.5), SZ.label(1.5), SZ.label(1.2)], ["1.0×", "0.5×", "1.5×", "1.2×"], "label");
+eq([0.5, 0.6, 0.7, 0.9, 1, 1.1, 1.3, 1.4, 1.5].map(SZ.describe),
+    ["Compact", "Compact", "Smaller", "Smaller", "Default size", "Larger", "Larger", "Extra large", "Extra large"], "describe");
+eq(SZ.stops(), [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], "stops");
+// Placement on a 1536x864 desktop; the card starts in the top-right corner like the author's.
+const AREA = { width: 1536, height: 864 };
+const TR = { x: 816, y: 32, width: 700, height: 560 };
+eq(SZ.anchorFor(TR, AREA), { right: true, bottom: false }, "anchorFor: top-right card keeps top-right");
+eq(SZ.anchorFor({ x: 20, y: 500, width: 300, height: 300 }, AREA), { right: false, bottom: true }, "anchorFor: bottom-left card");
+eq(SZ.anchorFor({ x: 0, y: 0, width: 1536, height: 864 }, AREA), { right: false, bottom: false }, "anchorFor: ties go top-left");
+eq(SZ.anchorFor({ x: 486, y: 0, width: 1050, height: 900 }, AREA), { right: true, bottom: false }, "anchorFor: overhang counts as no gap");
+eq(SZ.resize(TR, SZ.cardSize(1.5), { right: true, bottom: false }), { x: 466, y: 32, width: 1050, height: 840 }, "resize keeps top-right");
+eq(SZ.resize(TR, SZ.cardSize(0.5), { right: false, bottom: true }), { x: 816, y: 312, width: 350, height: 280 }, "resize keeps bottom-left");
+eq(SZ.clampTo({ x: 466, y: 32, width: 1050, height: 840 }, AREA), { x: 466, y: 24, width: 1050, height: 840 }, "clampTo pulls the card on screen");
+eq(SZ.clampTo({ x: -10, y: -5, width: 2000, height: 1000 }, AREA), { x: 0, y: 0, width: 2000, height: 1000 }, "clampTo: oversized card pinned top-left");
+// Round trip 1.0 -> 1.5 -> 0.5 -> 1.0: the wanted rect is not clamped, so the card comes back exactly.
+let want = TR;
+const anc = SZ.anchorFor(TR, AREA);
+for (const k of [1.5, 0.5, 0.8, 1.3, 1]) want = SZ.resize(want, SZ.cardSize(k), anc);
+eq(SZ.clampTo(want, AREA), TR, "size round trip returns to the starting place");
+const xml = fs.readFileSync(require("path").join(lib.PKG, "config", "main.xml"), "utf8");
+ok(/<entry name="widgetScale" type="Double"><default>1\.0<\/default><min>0\.5<\/min><max>1\.5<\/max><\/entry>/.test(xml), "main.xml widgetScale entry");
+const pageQml = fs.readFileSync(require("path").join(lib.PKG, "ui", "settings", "ConfigPage.qml"), "utf8");
+ok(/property real cfg_widgetScale\n/.test(pageQml) && /property real cfg_widgetScaleDefault\n/.test(pageQml), "ConfigPage declares cfg_widgetScale");
+const cfgQml = fs.readFileSync(require("path").join(lib.PKG, "config", "config.qml"), "utf8");
+ok(cfgQml.indexOf('"ConfigLocation.qml"') < cfgQml.indexOf('"ConfigSize.qml"'), "Size page listed after Location");
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

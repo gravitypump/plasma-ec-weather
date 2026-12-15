@@ -32,7 +32,8 @@ Item {
 
     Style {
         id: style
-        s: Math.max(0.72, Math.min(1.3, Math.min(view.width / 700, view.height / 560)))
+        // The Size setting (0.5x to 1.5x) sets the card's size, and everything scales with it.
+        s: Math.max(0.5, Math.min(1.5, Math.min(view.width / 700, view.height / 560)))
     }
 
     GlassCard {

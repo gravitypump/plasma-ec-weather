@@ -22,10 +22,12 @@ QtObject {
     readonly property color amber: "#E9B44C"
 
     function px(v) { return Math.round(v * s) }
-    // Font pixel size with a floor so nothing becomes unreadable from the couch.
+    // Font pixel size with a floor so nothing becomes unreadable from the couch. The floor is set for the
+    // default size; on a card made smaller in the Size settings it shrinks with the card, so the layout keeps
+    // its proportions instead of overflowing.
     function fpx(v, minPx) {
         var m = (minPx === undefined) ? 13 : minPx
-        return Math.max(m, Math.round(v * s))
+        return Math.round(Math.max(m * Math.min(1, s), v * s))
     }
 
     function isNum(v) { return v !== null && v !== undefined && v !== "" && !isNaN(v) }

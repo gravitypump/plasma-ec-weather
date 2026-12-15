@@ -81,6 +81,15 @@ sets how often it refreshes (every 15 minutes by default).
 Times are shown in your computer's time zone, so a city in another zone shows its sunrise and hourly times in
 your local time.
 
+## Size
+
+The **Size** page in the widget's settings makes the whole card smaller or larger, from 0.5× to 1.5× of the
+default 700×560 in steps of 0.1. Text, icons and spacing all scale with it, and the preview shows the card at
+the chosen size next to an outline of the default one. The card keeps the corner nearest the screen edges in
+place (one in the top-right corner grows down and to the left) and always stays on screen.
+
+![The Size settings page](screenshots/settings-size.png)
+
 ## Updates
 
 When a newer version is published, a subdued **Update available** appears in the widget's footer. Clicking it

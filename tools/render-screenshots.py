@@ -50,6 +50,11 @@ SETTINGS = [
         cfg_alertsPageUrlDefault: "https://weather.gc.ca/warnings/report_e.html?ON61"
         cfg_refreshMinutes: 15
     }""", "lon"),
+    ("settings-size", 720, 760, r"""
+    Ui.ConfigSize {
+        anchors.fill: parent
+        cfg_widgetScale: 0.8; cfg_widgetScaleDefault: 1.0
+    }""", None),
     ("settings-about", 720, 760, r"""
     Flickable {
         anchors.fill: parent
@@ -57,8 +62,8 @@ SETTINGS = [
         Settings.AboutView {
             id: about
             x: 20; y: 20; width: parent.width - 40
-            installedVersion: "1.12"
-            latestVersion: "1.2"
+            installedVersion: "1.2"
+            latestVersion: "1.3"
             latestNotes: "\u2022 Sample release notes for the screenshot\n\u2022 Shown here when a newer version is published"
             latestUrl: "https://github.com/gravitypump/plasma-ec-weather/releases"
             hasPackage: true

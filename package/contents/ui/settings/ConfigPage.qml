@@ -10,6 +10,7 @@ KCM.SimpleKCM {
     property string cfg_alertsPageUrl
     property string cfg_forecastPageUrl
     property int cfg_refreshMinutes
+    property real cfg_widgetScale
     property int cfg_fixtureMode
     property bool cfg_updateCheck
     property string cfg_latestVersion
@@ -23,6 +24,7 @@ KCM.SimpleKCM {
     property string cfg_alertsPageUrlDefault
     property string cfg_forecastPageUrlDefault
     property int cfg_refreshMinutesDefault
+    property real cfg_widgetScaleDefault
     property int cfg_fixtureModeDefault
     property bool cfg_updateCheckDefault
     property string cfg_latestVersionDefault
