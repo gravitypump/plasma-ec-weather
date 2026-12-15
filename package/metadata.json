@@ -13,7 +13,7 @@
         "Id": "io.github.gravitypump.ecweather",
         "License": "GPL-2.0+",
         "Name": "EC Weather",
-        "Version": "1.2",
+        "Version": "1.21",
         "Website": "https://github.com/gravitypump/plasma-ec-weather",
         "BugReportUrl": "https://github.com/gravitypump/plasma-ec-weather/issues",
         "Copyright": "© 2026 gravitypump"

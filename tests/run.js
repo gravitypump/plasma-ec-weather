@@ -44,6 +44,10 @@ const POP_CASES = [
     ["Cloudy. Snow squall warning in effect. High minus 4.", 0, "", false],
     ["Wet snow or rain. Amount near 5 mm. High plus 1.", 70, "70%+", true],
     ["", 0, "", false],
+    // Mixed wording, from a real Toronto forecast: the 40% covers the showers this evening, but rain is forecast
+    // after midnight, so the period as a whole is wet and reads 70%+ (deliberately not 40%).
+    ["Cloudy. 40 percent chance of showers late this evening and after midnight. Rain beginning after midnight.", 70, "70%+", true],
+    ["Mainly cloudy. 30 percent chance of flurries this evening. Snow beginning overnight. Low minus 6.", 70, "70%+", true],
 ];
 for (const [text, pop, label, inferred] of POP_CASES) {
     eq(E.parsePop(text), { pop: pop, popLabel: label, popInferred: inferred }, "parsePop(" + JSON.stringify(text) + ")");

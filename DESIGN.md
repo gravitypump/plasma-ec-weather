@@ -103,8 +103,10 @@ humidex), `gustKmh`. `windDir` can be `"VR"` (variable).
 - "NN percent chance of ..." gives NN.
 - Precipitation wording with no percent ("Rain.", "Periods of snow", "Risk of freezing drizzle") is EC's
   convention for 70% or more: `pop: 70, popLabel: "70%+", popInferred: true`.
-- When a period has both ("40 percent chance of showers... Rain beginning after midnight"), the higher wins,
-  so it reads 70%+. Change `parsePop` if you prefer the stated percent.
+- When a period has both ("40 percent chance of showers late this evening. Rain beginning after midnight"),
+  it reads 70%+. EC states a percent only for the uncertain part of a period; the plain "Rain beginning after
+  midnight" means rain is expected, so the period as a whole is wet. Showing the 40% would understate it, and
+  would sit oddly next to a rainfall amount for the same period. This is deliberate and pinned by tests.
 - No precipitation wording: `pop: 0, popLabel: ""` (the UI shows nothing rather than "0%").
 
 **Amounts.** Prefer the structured `precipitation.accumulation` (rain mm, snow cm, value is a midpoint), with

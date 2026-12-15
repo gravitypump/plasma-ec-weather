@@ -15,6 +15,8 @@ It is built to be read from across a room on a TV, and still looks right on a mo
 - **5-day outlook**, each day split into day and night like EC's own forecast: icon, high/low, chance of
   precipitation (POP %) and expected rainfall (mm) or snowfall (cm).
 - **Weather alerts** for your area as a coloured banner, with the full text one click away.
+- **Adjustable size** from 0.5× to 1.5×, with text, icons and spacing scaling together, set from a slider with a
+  live preview.
 - Click a day for EC's full forecast wording; click anywhere else to open the forecast on weather.gc.ca.
 - Refreshes every 15 minutes, retries when the network isn't up yet, refreshes after sleep, and tells you
   quietly when data is stale or EC can't be reached.
@@ -32,7 +34,9 @@ The screenshots use bundled sample data, including made-up test alerts.
 
 EC doesn't publish a per-period POP number; it's in the forecast text. The widget follows EC's convention:
 "40 percent chance of flurries" shows **40%**, and precipitation forecast with no percent ("Rain.",
-"Periods of snow") means 70% or more and shows **70%+**. Dry periods show nothing. See
+"Periods of snow") means 70% or more and shows **70%+**. When a period has both, such as "40 percent
+chance of showers this evening. Rain beginning after midnight", it shows **70%+**, because rain is expected
+during that period. Dry periods show nothing. See
 [DESIGN.md](DESIGN.md#parsing-rules) for the details, including how storm totals repeated across day and night
 are counted once.
 
@@ -47,7 +51,8 @@ kpackagetool6 -t Plasma/Applet -i package
 ```
 
 Then right-click the desktop, choose **Add or Manage Widgets…**, search for **EC Weather** and drag it onto the
-desktop. It's designed around 700x560 and works from about 560x460 to 900x700.
+desktop. It starts at 700×560; to make it smaller or larger, use the **Size** page in its settings
+(see [Size](#size)) rather than dragging its edges.
 
 To update after pulling changes:
 
