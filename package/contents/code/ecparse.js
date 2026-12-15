@@ -197,7 +197,7 @@ var PERCENT_PHRASE_RE = /\d{1,3}\s*(?:percent|per cent|%)\s+chance\s+of\s+(?:(?!
 // Hedged phrases without a number: "chance of", "slight chance of", "risk of", "possibility of".
 var HEDGE_PHRASE_RE = /\b(?:(?:slight|small|low)\s+)?(?:chance|risk|possibility)\s+of\s+(?:(?!\bthen\b)[^.])*/gi;
 // Things that contain precip words but are not precipitation falling in this period.
-var NON_PRECIP_RE = /\b(?:blowing|drifting)\s+snow\b|\bsnow\s*(?:melt|cover|pack|on the ground)\b|\b(?:rainfall|snowfall|snow squall|freezing rain|thunderstorm)\s+(?:warning|watch|advisory)\b/gi;
+var NON_PRECIP_RE = /\b(?:blowing|drifting)\s+snow\b|\bsnow\s*(?:melt\w*|cover|pack|on the ground)\b|\b(?:rainfall|snowfall|snow squall|freezing rain|thunderstorm)\s+(?:warning|watch|advisory)\b/gi;
 
 function splitSentences(text) {
     // EC sentences end in ". "; numbers never contain a period followed by a space.
@@ -358,7 +358,7 @@ function parseTempFromText(text) {
     if (!m) return null;
     var v = m[3].toLowerCase() === "zero" ? 0 : parseInt(m[3], 10);
     if (m[2] && m[2].toLowerCase() === "minus") v = -v;
-    return { tempC: v, tempKind: m[1].toLowerCase() };
+    return { tempC: v || 0, tempKind: m[1].toLowerCase() };   // "minus zero" -> 0, not -0
 }
 
 function parsePeriod(f) {
@@ -644,17 +644,40 @@ function colourFor(riskColour, kind) {
     return "grey";
 }
 
+var COLOUR_RANK = { red: 0, orange: 1, yellow: 2, grey: 3 };
+
 function sortAlerts(list) {
     list.sort(function (a, b) {
         var ra = KIND_RANK[a.kind] !== undefined ? KIND_RANK[a.kind] : 9;
         var rb = KIND_RANK[b.kind] !== undefined ? KIND_RANK[b.kind] : 9;
         if (ra !== rb) return ra - rb;
+        // Same kind: the more severe EC colour first (red, orange, yellow, grey), then the newest.
+        var ca = COLOUR_RANK[a.colour] !== undefined ? COLOUR_RANK[a.colour] : 9;
+        var cb = COLOUR_RANK[b.colour] !== undefined ? COLOUR_RANK[b.colour] : 9;
+        if (ca !== cb) return ca - cb;
         var ta = timeMs(a.issued), tb = timeMs(b.issued);
         if (isNaN(ta)) ta = 0;
         if (isNaN(tb)) tb = 0;
         return tb - ta;
     });
     return list;
+}
+
+// True when a newer message with the same title lists every area this one does (a re-issue that grew from
+// "A" to "A, B" replaces the old "A" message instead of showing beside it).
+function coveredByNewer(a, list) {
+    var t = timeMs(a.issued);
+    for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        if (b === a || b.title.toLowerCase() !== a.title.toLowerCase() || !(timeMs(b.issued) > t)) continue;
+        if (!a._areas.length) return true;
+        var all = true;
+        for (var j = 0; j < a._areas.length; j++) {
+            if (b._areas.indexOf(a._areas[j]) < 0) { all = false; break; }
+        }
+        if (all) return true;
+    }
+    return false;
 }
 
 function parseAlerts(alertsJson, nowMs) {
@@ -712,16 +735,27 @@ function parseAlerts(alertsJson, nowMs) {
         var deduped = [];
         for (var q = 0; q < out.length; q++) {
             var k3 = out[q].title.toLowerCase() + "|" + out[q].area;
-            if (newest[k3] === out[q]) { delete out[q]._areas; deduped.push(out[q]); }
+            if (newest[k3] === out[q] && !coveredByNewer(out[q], out)) deduped.push(out[q]);
         }
+        for (var r = 0; r < deduped.length; r++) delete deduped[r]._areas;
         out = deduped;
     } catch (e) { /* degrade */ }
     return sortAlerts(out);
 }
 
-// Fallback when the alerts API fails. The city page `warnings` array was EMPTY in every sample seen so far,
-// so its item shape is UNVERIFIED. Parsed defensively from what the old XML feed had
-// (type, priority, description "SNOWFALL WARNING IN EFFECT", eventIssue/dateTime, url).
+// Fallback when the alerts API fails: the city page `warnings` array. Seen live (Dec 2026):
+//   { type: {en: "warning"}, alertColourLevel: {en: "yellow"}, description: {en: "YELLOW WARNING - WIND"},
+//     expiryTime: {en: "..."}, url: {en: "..."} }   (statements have no alertColourLevel)
+// Older shapes from the XML feed ("SNOWFALL WARNING IN EFFECT", eventIssue/dateTime) are still accepted.
+// "YELLOW WARNING - WIND" -> "Wind warning" (the alerts API's wording); "SNOWFALL WARNING IN EFFECT" ->
+// "Snowfall warning"; "SPECIAL WEATHER STATEMENT" -> "Special weather statement".
+function warningTitle(desc) {
+    var d = String(desc || "").replace(/\s+in effect\s*$/i, "").trim();
+    var m = /^(?:red|orange|yellow|grey|gray)\s+(warning|watch|advisory|statement)\s*[-\u2013\u2014:]\s*(.+)$/i.exec(d);
+    if (m) d = m[2] + " " + m[1];
+    return sentenceCase(d.toLowerCase());
+}
+
 function parseCityPageWarnings(citypageJson, nowMs) {
     var out = [];
     try {
@@ -738,7 +772,7 @@ function parseCityPageWarnings(citypageJson, nowMs) {
             if (!desc) continue;
             if (/\b(?:ended|cancelled|canceled)\b/i.test(desc)) continue;
             var kind = normKind(txt(it.type) || desc);
-            var title = sentenceCase(desc.replace(/\s+in effect\s*$/i, "").toLowerCase());
+            var title = warningTitle(desc);
             var issued = isoNorm(leaf(it.eventIssue) || leaf(it.issued) || leaf(it.dateTime) || leaf(it.timestamp) || null);
             var expires = isoNorm(leaf(it.expiryTime) || leaf(it.expires) || null);
             if (expires && timeMs(expires) <= nowMs) continue;
@@ -746,7 +780,7 @@ function parseCityPageWarnings(citypageJson, nowMs) {
                 kind: kind,
                 title: title,
                 shortTitle: title.replace(/\s+(?:warning|watch|advisory|statement)$/i, ""),
-                colour: colourFor(txt(it.colour) || txt(it.riskColour), kind),
+                colour: colourFor(txt(it.alertColourLevel) || txt(it.colour) || txt(it.riskColour), kind),
                 area: region,
                 text: txt(it.text) || txt(it.textSummary) || "",
                 issued: issued,

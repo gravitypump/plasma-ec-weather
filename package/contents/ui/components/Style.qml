@@ -8,6 +8,8 @@ QtObject {
     // Layout scale: 1.0 at the 700x560 design size.
     property real s: 1
 
+    // Designed with IBM Plex Sans (not bundled: install fonts-ibm-plex or similar). Without it, fontconfig
+    // substitutes the default sans font and the layout still fits.
     readonly property string family: "IBM Plex Sans"
 
     // HDR friendly: nothing pure white, no large bright fills.

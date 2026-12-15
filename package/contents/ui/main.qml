@@ -49,6 +49,10 @@ PlasmoidItem {
             return
         }
         var area = { width: c.layout.width, height: c.layout.height }
+        if (area.width < 100 || area.height < 100) {
+            sizeTimer.restart()   // the desktop isn't laid out yet (screen off or still starting): try again shortly
+            return
+        }
         var size = {
             width: cardSize.width + c.leftPadding + c.rightPadding,
             height: cardSize.height + c.topPadding + c.bottomPadding
@@ -76,13 +80,16 @@ PlasmoidItem {
     onCardSizeChanged: if (applied) Qt.callLater(applySize)
     // First placement once the desktop has restored the widget's saved geometry.
     Timer {
+        id: sizeTimer
         interval: 1000
         running: true
         onTriggered: root.applySize()
     }
 
-    readonly property string forecastUrl: wx && wx.links && wx.links.forecast
-        ? wx.links.forecast : Plasmoid.configuration.forecastPageUrl
+    readonly property string forecastUrl: {
+        var u = String(wx && wx.links && wx.links.forecast ? wx.links.forecast : Plasmoid.configuration.forecastPageUrl)
+        return /^https?:\/\//i.test(u) ? u : ""   // a web page only, never file: or another scheme
+    }
 
     // ---- Update check (GitHub releases), at most every 12 hours; off when updateCheck is false ----
     readonly property string installedVersion: Plasmoid.metaData.version
@@ -96,12 +103,16 @@ PlasmoidItem {
             return
         }
         Updates.fetchLatest(function (info, err) {
-            if (info) {
-                Plasmoid.configuration.latestVersion = info.version
-                Plasmoid.configuration.latestUrl = info.url
-                Plasmoid.configuration.latestNotes = info.notes
-                Plasmoid.configuration.latestAsset = info.asset
+            if (!info) {
+                // No network yet, or GitHub is down: don't count it as a check; look again in 10 minutes.
+                updateTimer.interval = Updates.RETRY_INTERVAL_MS
+                updateTimer.restart()
+                return
             }
+            Plasmoid.configuration.latestVersion = info.version
+            Plasmoid.configuration.latestUrl = info.url
+            Plasmoid.configuration.latestNotes = info.notes
+            Plasmoid.configuration.latestAsset = info.asset
             Plasmoid.configuration.lastUpdateCheck = new Date().toISOString()
             Plasmoid.configuration.writeConfig()
         })
@@ -119,7 +130,7 @@ PlasmoidItem {
         Plasmoid.internalAction("configure").trigger()
     }
 
-    onUpdateCheckOnChanged: if (updateCheckOn) updateTimer.restart()
+    onUpdateCheckOnChanged: if (updateCheckOn) { updateTimer.interval = 90 * 1000; updateTimer.restart() }
 
     Timer {
         id: updateTimer

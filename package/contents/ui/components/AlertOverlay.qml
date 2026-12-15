@@ -11,7 +11,14 @@ Overlay {
     readonly property var first: alerts && alerts.length ? alerts[0] : null
     accent: st.alertColour(first ? first.colour : "grey")
     title: alerts && alerts.length > 1 ? alerts.length + " weather alerts" : (first ? first.title : "Weather alert")
-    subtitle: first && first.area ? first.area : ""
+    // The area when every alert shares it; otherwise each entry shows its own.
+    subtitle: {
+        if (!first || !first.area) return ""
+        for (var i = 1; i < alerts.length; i++) {
+            if (alerts[i].area !== first.area) return ""
+        }
+        return first.area
+    }
 
     function show() { open = true; flick.contentY = 0 }
 

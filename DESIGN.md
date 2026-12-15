@@ -49,8 +49,12 @@ QML can't `XMLHttpRequest` local files, so every fixture the QML side uses exist
 - Alerts (one polygon per alert region):
   `https://api.weather.gc.ca/collections/weather-alerts/items?f=json&lang=en&bbox={alertBbox}`.
   One alert can arrive as several features (one per sub-region): deduped by name + publication time. Expired,
-  `ended` and `cancelled` features are dropped. Sorted warning > watch > advisory > statement.
-  If this request fails but the city page works, alerts fall back to the city page `warnings` array.
+  `ended` and `cancelled` features are dropped. A re-issue (newer publication time) replaces the older message
+  for the same alert and area, including when it grows to cover more areas. Sorted warning > watch > advisory >
+  statement, then by EC colour (red, orange, yellow, grey), then newest first.
+  If this request fails but the city page works, alerts fall back to the city page `warnings` array, whose items
+  look like `{type, alertColourLevel, description: "YELLOW WARNING - WIND", expiryTime, url}`; that title is
+  rewritten to the alerts API's wording ("Wind warning").
 
 ## WeatherSource
 
@@ -142,20 +146,23 @@ every time; one also picked up a neighbouring county.
 Versions are decimals with two places in `metadata.json` (1.10, 1.21, 2.00), compared numerically (1.20 > 1.12).
 Two places keep GitHub's release order, which reads tags as semantic versions, in step with the numeric
 order; `tests/run.js` checks the format. The first releases were tagged v1.1 and v1.2 and have been renamed
-v1.10 and v1.20. Each version is published as
-a GitHub release tagged `vX.YZ` with one asset, `plasma-ec-weather.plasmoid` (a zip of `package/`). The file name
-has no version so `releases/latest/download/plasma-ec-weather.plasmoid` always gets the newest; releases up to
-1.22 used versioned names.
+v1.10 and v1.20. Each version is published as a GitHub release tagged `vX.YZ` with one asset,
+`plasma-ec-weather.plasmoid` (a zip of `package/` without the fixtures' `.json` copies). The file name has no
+version, so `releases/latest/download/plasma-ec-weather.plasmoid` always gets the newest; releases up to 1.22
+used versioned names.
 
 - The widget checks `releases/latest` about 90 s after login and then whenever 12 hours have passed (an hourly
   timer looks), only when `updateCheck` is on. If the API fails it falls back to `metadata.json` on `main`.
   Results go into the `latest*` and `lastUpdateCheck` config keys, which is how the settings dialog sees them.
+  A failed check (no network yet at login) isn't recorded; the widget tries again in 10 minutes.
 - The footer's "Update available" triggers the configure action. Plasma always opens the first page, and
   About & Updates is always first in `config.qml`, so that's where it lands.
 - About & Updates checks again on open if the last check is over an hour old. **Update now** runs, through
-  Plasma's executable engine, a download of the asset plus `kpackagetool6 -t Plasma/Applet -u`. Only URLs of
-  this repository's release assets pass `isTrustedAsset`, and that pattern also keeps the URL safe to quote in
-  the shell. **Restart Plasma now** restarts `plasma-plasmashell.service` (falling back to kquitapp6/kstart).
+  Plasma's executable engine, a download of the asset (HTTPS only, redirects included) plus
+  `kpackagetool6 -t Plasma/Applet -u`. Only URLs of this repository's release assets pass `isTrustedAsset`, and
+  that pattern also keeps the URL safe to quote in the shell; the asset must also come from the release whose
+  version is offered. **Restart Plasma now** restarts `plasma-plasmashell.service` when plasmashell runs as that
+  service, and otherwise uses kquitapp6/kstart.
 - Every settings page extends `settings/ConfigPage.qml`, which declares a `cfg_` property for every key: the
   dialog passes all keys to every page and saves back only those a page has.
 
@@ -167,9 +174,9 @@ use their own colour.
 
 Top to bottom: alert banner (only when there are alerts; opens a sheet with full text), current conditions,
 24-hour strip (temperature curve and per-hour POP bars), five day cards split day/night, footer with source,
-update time and a status dot for errors, staleness and loading. The condition under the temperature uses one line at full size when it fits; longer ones step down a size and
-wrap to two lines, and extreme ones step down again to three, with the big temperature shrinking to match so
-the section's height (and the space left for the hourly strip and day cards) stays about the same. The
+update time and a status dot for errors, staleness and loading. The condition under the temperature uses one
+line at full size when it fits; longer ones step down a size and wrap to two lines, and extreme ones step down
+again to three, with the big temperature shrinking to match so the section's height (and the space left for the hourly strip and day cards) stays about the same. The
 feels-like line drops its "(wind chill)" suffix rather than wrapping. Clicking a day opens its full EC text;
 clicking empty space opens the EC forecast page. It is designed at 700x560, and everything (text, icons,
 spacing) scales with the card. At the default size and up, text never drops below about 13 px; on a card made

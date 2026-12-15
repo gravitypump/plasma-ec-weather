@@ -11,6 +11,8 @@ var LATEST_API = "https://api.github.com/repos/" + REPO + "/releases/latest"
 var METADATA_RAW = "https://raw.githubusercontent.com/" + REPO + "/main/package/metadata.json"
 
 var CHECK_INTERVAL_MS = 12 * 3600 * 1000
+// After a failed check (no network yet at login, GitHub down) try again this soon instead of waiting 12 hours.
+var RETRY_INTERVAL_MS = 10 * 60 * 1000
 
 // Versions are decimals with two places ("1.10", "1.21", "2.00") compared numerically, so 1.20 > 1.12. Older
 // one-place versions ("1.1", "1.2") still compare correctly: 1.1 equals 1.10.
@@ -40,6 +42,12 @@ function isTrustedAsset(url) {
         && /^https:\/\/github\.com\/gravitypump\/plasma-ec-weather\/releases\/download\/v\d+(\.\d+)?\/[A-Za-z0-9._-]+\.plasmoid$/.test(url)
 }
 
+// ".../releases/download/v1.23/plasma-ec-weather.plasmoid" -> "1.23"
+function assetVersion(url) {
+    var m = /\/releases\/download\/v(\d+(?:\.\d+)?)\//.exec(String(url || ""))
+    return m ? m[1] : ""
+}
+
 // GitHub "latest release" JSON -> { version, url, notes, asset, published } or null.
 function parseRelease(json) {
     if (!json || typeof json !== "object") {
@@ -53,7 +61,9 @@ function parseRelease(json) {
     var assets = json.assets || []
     for (var i = 0; i < assets.length; i++) {
         var u = assets[i] && assets[i].browser_download_url
-        if (isTrustedAsset(u)) {
+        // The asset must belong to this very release: a tampered response can't offer an older package
+        // under a newer version number.
+        if (isTrustedAsset(u) && assetVersion(u) === version) {
             asset = u
             break
         }
@@ -96,12 +106,16 @@ function installCommand(assetUrl) {
         return ""
     }
     return 'f="$(mktemp --suffix=.plasmoid)" && trap \'rm -f "$f"\' EXIT && '
-        + '{ if command -v curl >/dev/null 2>&1; then curl -fsSL --max-time 180 -o "$f" "' + assetUrl + '"; '
-        + 'else wget -q -T 180 -O "$f" "' + assetUrl + '"; fi; } && '
+        // HTTPS only, redirects included (GitHub redirects downloads to its object storage).
+        + '{ if command -v curl >/dev/null 2>&1; then curl -fsSL --proto =https --proto-redir =https --max-time 180 -o "$f" "' + assetUrl + '"; '
+        + 'else wget -q --https-only -T 180 -O "$f" "' + assetUrl + '"; fi; } && '
         + 'kpackagetool6 -t Plasma/Applet -u "$f"'
 }
 
-var RESTART_COMMAND = "systemctl --user restart plasma-plasmashell.service || { kquitapp6 plasmashell; kstart plasmashell; }"
+// Restart through systemd when plasmashell runs as its user service (restarting an inactive unit would start a
+// second shell beside the running one), otherwise quit and start it directly.
+var RESTART_COMMAND = "if systemctl --user is-active --quiet plasma-plasmashell.service; then "
+    + "systemctl --user restart plasma-plasmashell.service; else kquitapp6 plasmashell; kstart plasmashell; fi"
 
 // "5 minutes ago" style text for the last check.
 function ago(iso, nowMs) {

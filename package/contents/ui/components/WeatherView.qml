@@ -20,8 +20,10 @@ Item {
 
     readonly property var alerts: wx && wx.alerts ? wx.alerts : []
     readonly property var days: wx && wx.days ? wx.days : []
-    readonly property string forecastUrl: wx && wx.links && wx.links.forecast ? wx.links.forecast : fallbackForecastUrl
-    readonly property string alertsUrl: wx && wx.links && wx.links.alerts ? wx.links.alerts : fallbackAlertsUrl
+    // Links come from settings, so only web pages are opened (never file: or other schemes).
+    function webUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "" }
+    readonly property string forecastUrl: webUrl(wx && wx.links && wx.links.forecast ? wx.links.forecast : fallbackForecastUrl)
+    readonly property string alertsUrl: webUrl(wx && wx.links && wx.links.alerts ? wx.links.alerts : fallbackAlertsUrl)
 
     function openForecast() {
         if (forecastUrl) Qt.openUrlExternally(forecastUrl)

@@ -22,18 +22,32 @@ Item {
         anchors.fill: parent
         spacing: f.st.px(14)
 
-        Text {
+        // Source and station shorten first when space is tight; the update time always shows.
+        Row {
             Layout.fillWidth: true
-            text: {
-                var parts = ["Environment Canada"]
-                if (f.model && f.model.stationName) parts.push(f.st.shortStation(f.model.stationName))
-                if (f.model && f.model.updated) parts.push("updated " + f.st.time(f.model.updated))
-                return parts.join("  ·  ")
+            Layout.alignment: Qt.AlignVCenter
+            clip: true
+            Text {
+                id: sourceText
+                width: Math.min(implicitWidth, parent.width - timeText.implicitWidth)
+                text: {
+                    var parts = ["Environment Canada"]
+                    if (f.model && f.model.stationName) parts.push(f.st.shortStation(f.model.stationName))
+                    return parts.join("  ·  ")
+                }
+                color: Qt.rgba(0.53, 0.57, 0.63, 1)
+                font.family: f.st.family
+                font.pixelSize: f.st.fpx(15, 14)
+                elide: Text.ElideRight
             }
-            color: Qt.rgba(0.53, 0.57, 0.63, 1)
-            font.family: f.st.family
-            font.pixelSize: f.st.fpx(15, 14)
-            elide: Text.ElideRight
+            Text {
+                id: timeText
+                visible: text !== ""
+                text: f.model && f.model.updated ? "  ·  updated " + f.st.time(f.model.updated) : ""
+                color: sourceText.color
+                font.family: f.st.family
+                font.pixelSize: f.st.fpx(15, 14)
+            }
         }
 
         // ---- Update available (subdued; brightens on hover) ----

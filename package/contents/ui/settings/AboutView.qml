@@ -14,7 +14,7 @@ ColumnLayout {
     property string installedVersion: ""
     property string authorName: "gravitypump"
     property string authorUrl: "https://github.com/gravitypump"
-    property string license: "GPL-2.0+"
+    property string license: "GPL-2.0-or-later"
     property string copyright: "\u00A9 2026 gravitypump"
     property string latestVersion: ""
     property string latestNotes: ""
@@ -204,8 +204,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
                 QQC2.Button {
-                    visible: view.status === "available" && view.hasPackage
-                    text: "Update now"
+                    visible: (view.status === "available" || view.status === "failed") && view.hasPackage
+                    text: view.status === "failed" ? "Try again" : "Update now"
                     icon.name: "download"
                     highlighted: true
                     onClicked: view.installNow()

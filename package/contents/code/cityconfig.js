@@ -11,6 +11,12 @@ function fold(text) {
     return s
 }
 
+// For matching: folded, with periods and apostrophes dropped and hyphens/commas as spaces, so "st johns"
+// finds St. John's and "port-aux" finds Channel-Port aux Basques.
+function simplify(text) {
+    return fold(text).replace(/[.'\u2019]/g, "").replace(/[-,\u2013]/g, " ").replace(/\s+/g, " ").trim()
+}
+
 function toCity(entry) {
     return { id: entry[0], name: entry[1], province: entry[2], region: entry[3], lat: entry[4], lon: entry[5] }
 }
@@ -27,7 +33,7 @@ function byId(cities, id) {
 // Cities whose name/province/region contain every word of the query, best matches first:
 // name starts with the query, then a word of the name starts with it, then anything else.
 function search(cities, query, limit) {
-    var q = fold(query).replace(/[,]/g, " ").trim()
+    var q = simplify(query)
     if (q === "") {
         return []
     }
@@ -35,7 +41,7 @@ function search(cities, query, limit) {
     var scored = []
     for (var i = 0; i < cities.length; i++) {
         var c = cities[i]
-        var key = c[6]
+        var key = simplify(c[6])
         var ok = true
         for (var w = 0; w < words.length; w++) {
             if (key.indexOf(words[w]) === -1) {
@@ -46,7 +52,7 @@ function search(cities, query, limit) {
         if (!ok) {
             continue
         }
-        var name = fold(c[1])
+        var name = simplify(c[1])
         var score = name.indexOf(q) === 0 ? 0 : ((" " + name).indexOf(" " + words[0]) !== -1 ? 1 : 2)
         scored.push({ score: score, index: i })
     }

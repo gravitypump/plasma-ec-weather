@@ -71,7 +71,7 @@ Item {
                 // Word wrap wastes some of each line, so allow ~1.8 lines' worth of text for two lines.
                 readonly property int tier: conditionFull.advanceWidth <= width + 0.5 ? 0
                     : (conditionSmaller.advanceWidth <= width * 1.8 ? 1 : 2)
-                text: cc.current ? cc.current.condition : ""
+                text: (cc.current && cc.current.condition) || ""
                 color: st.text
                 font.family: st.family
                 font.weight: Font.Medium

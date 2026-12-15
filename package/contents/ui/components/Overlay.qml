@@ -23,7 +23,8 @@ Item {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        // Left click only: a right click goes through to Plasma's context menu.
+        acceptedButtons: Qt.LeftButton
         onClicked: ov.open = false
         onWheel: function(wheel) { wheel.accepted = true }
     }

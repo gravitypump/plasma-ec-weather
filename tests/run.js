@@ -43,6 +43,7 @@ const POP_CASES = [
     ["Clearing in the evening. Snowmelt continuing. Low minus 3.", 0, "", false],
     ["Cloudy. Snow squall warning in effect. High minus 4.", 0, "", false],
     ["Wet snow or rain. Amount near 5 mm. High plus 1.", 70, "70%+", true],
+    ["Cloudy. Snow melting in the afternoon. High plus 4.", 0, "", false],
     ["", 0, "", false],
     // Mixed wording, from a real Toronto forecast: the 40% covers the showers this evening, but rain is forecast
     // after midnight, so the period as a whole is wet and reads 70%+ (deliberately not 40%).
@@ -179,6 +180,24 @@ const cw = E.parseCityPageWarnings({ properties: { region: { en: "City of Toront
     { type: { en: "statement" }, description: { en: "SPECIAL WEATHER STATEMENT ENDED" } },
 ] } }, NOW);
 eq(cw.map(a => [a.kind, a.title, a.colour, a.area]), [["warning", "Snowfall warning", "red", "City of Toronto"]], "city page warnings fallback");
+// The shape seen live in Dec 2026 (Victoria, Halifax): colour in alertColourLevel, "COLOUR KIND - EVENT" titles.
+const cw2 = E.parseCityPageWarnings({ properties: { region: { en: "Greater Victoria" }, warnings: [
+    { type: { en: "warning" }, alertColourLevel: { en: "yellow" }, description: { en: "YELLOW WARNING - WIND" },
+      expiryTime: { en: "2026-12-14T14:54:58Z" }, url: { en: "https://weather.gc.ca/warnings/report_e.html?bc43" } },
+    { type: { en: "statement" }, description: { en: "SPECIAL WEATHER STATEMENT" }, expiryTime: { en: "2026-12-14T13:09:11Z" } },
+    { type: { en: "warning" }, alertColourLevel: { en: "orange" }, description: { en: "ORANGE WARNING - SNOWFALL" } },
+] } }, NOW);
+eq(cw2.map(a => [a.kind, a.colour, a.title, a.shortTitle]), [["warning", "orange", "Snowfall warning", "Snowfall"],
+    ["warning", "yellow", "Wind warning", "Wind"], ["statement", "grey", "Special weather statement", "Special weather"]],
+    "city page warnings: live shape (alertColourLevel, YELLOW WARNING - WIND)");
+// A re-issue that adds areas replaces the older, smaller message instead of showing beside it.
+const grow = E.parseAlerts({ features: [
+    feat({ alert_name_en: "snowfall warning", feature_name_en: "A", publication_datetime: "2026-12-13T08:00:00Z" }),
+    feat({ alert_name_en: "snowfall warning", feature_name_en: "A", publication_datetime: "2026-12-13T10:00:00Z" }),
+    feat({ alert_name_en: "snowfall warning", feature_name_en: "B", publication_datetime: "2026-12-13T10:00:00Z" }),
+    feat({ alert_name_en: "snowfall warning", feature_name_en: "C", publication_datetime: "2026-12-13T09:00:00Z" }),
+] }, NOW);
+eq(grow.map(a => a.area).sort(), ["A, B", "C"], "alerts: grown re-issue replaces the old message; other areas stay");
 
 // ---------------------------------------------------------------- 7. robustness: garbage never throws
 const junk = [null, undefined, {}, [], "x", 42, { properties: {} }, { properties: { forecastGroup: { forecasts: [null, {}, 7] } } },
@@ -243,6 +262,10 @@ eq(CC.settingsFor(CC.byId(CL, "on-118")), { cityPageId: "on-118", alertBbox: "-7
     forecastPageUrl: "https://weather.gc.ca/en/location/index.html?coords=45.4,-75.69",
     alertsPageUrl: "https://weather.gc.ca/en/location/index.html?coords=45.4,-75.69" }, "settingsFor Ottawa");
 eq(CC.label(CC.byId(CL, "qc-147")), "Montréal, QC", "label");
+eq(CC.search(CL, "st johns", 3)[0].name, "St. John's", "search: periods and apostrophes ignored");
+eq(CC.search(CL, "port-aux", 3)[0].name, "Channel-Port aux Basques", "search: hyphen in query matches a space");
+eq(CC.search(CL, "grand falls-windsor", 3)[0].name, "Grand Falls-Windsor", "search: hyphenated names");
+eq(CC.search(CL, "sault ste. marie", 3)[0].name, "Sault Ste. Marie", "search: query with periods still matches");
 
 // ---------------------------------------------------------------- 9. update checks
 const U = lib.loadQmlLib("code/updates.js");
@@ -274,6 +297,12 @@ eq(rel, { version: "1.2", url: "https://github.com/gravitypump/plasma-ec-weather
 eq([U.parseRelease({ tag_name: "v1.3", draft: true }), U.parseRelease({ tag_name: "nightly" }), U.parseRelease(null)],
     [null, null, null], "parseRelease skips drafts, odd tags, junk");
 eq(U.parseRelease({ tag_name: "1.2", html_url: "https://evil.example/" }).url, U.RELEASES_URL, "release url limited to this repo");
+eq(U.parseRelease({ tag_name: "v1.30", assets: [{ browser_download_url: A }] }).asset, "",
+    "an asset from another release (v1.2 file offered as v1.30) is refused");
+eq([U.assetVersion(A), U.assetVersion("https://github.com/gravitypump/plasma-ec-weather/releases/download/v1.23/plasma-ec-weather.plasmoid"), U.assetVersion("x")],
+    ["1.2", "1.23", ""], "assetVersion");
+ok(U.installCommand(A).indexOf("--proto =https --proto-redir =https") !== -1 && U.installCommand(A).indexOf("--https-only") !== -1,
+    "installCommand downloads over https only");
 eq(U.parseMetadata(meta).version, meta.KPlugin.Version, "parseMetadata reads metadata.json");
 const cmd = U.installCommand(A);
 ok(cmd.indexOf('"' + A + '"') !== -1 && cmd.indexOf("kpackagetool6 -t Plasma/Applet -u") !== -1, "installCommand downloads and upgrades");

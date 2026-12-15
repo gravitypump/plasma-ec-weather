@@ -20,12 +20,13 @@ ConfigPage {
 
     function storeCheck(info) {
         var cfg = Plasmoid.configuration
-        if (info) {
-            cfg.latestVersion = cfg_latestVersion = info.version
-            cfg.latestUrl = cfg_latestUrl = info.url
-            cfg.latestNotes = cfg_latestNotes = info.notes
-            cfg.latestAsset = cfg_latestAsset = info.asset
+        if (!info) {
+            return   // a failed check isn't a check: the widget keeps retrying, and the page shows the error
         }
+        cfg.latestVersion = cfg_latestVersion = info.version
+        cfg.latestUrl = cfg_latestUrl = info.url
+        cfg.latestNotes = cfg_latestNotes = info.notes
+        cfg.latestAsset = cfg_latestAsset = info.asset
         cfg.lastUpdateCheck = cfg_lastUpdateCheck = new Date().toISOString()
         cfg.writeConfig()
         nowMs = Date.now()
@@ -100,7 +101,7 @@ ConfigPage {
             ? Plasmoid.metaData.authors[0].name : "gravitypump"
         authorUrl: Plasmoid.metaData.authors.length > 0 && Plasmoid.metaData.authors[0].webAddress
             ? Plasmoid.metaData.authors[0].webAddress : "https://github.com/gravitypump"
-        license: Plasmoid.metaData.license || "GPL-2.0+"
+        license: Plasmoid.metaData.license || "GPL-2.0-or-later"
         copyright: Plasmoid.metaData.copyrightText || "\u00A9 2026 gravitypump"
         latestVersion: page.cfg_latestVersion
         latestNotes: page.cfg_latestNotes

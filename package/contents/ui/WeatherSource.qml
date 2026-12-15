@@ -30,7 +30,7 @@ Item {
     property bool loading: false
     property string error: ""
     property var lastFetch: null
-    readonly property bool stale: lastFetch !== null
+    readonly property bool stale: cfgMode === 0 && lastFetch !== null
         && (nowMs - lastFetch.getTime()) > 3 * cfgRefreshMin * 60000
 
     function refresh() {
@@ -41,7 +41,12 @@ Item {
     // ------------------------------------------------------------ configuration
     readonly property int cfgMode: Plasmoid.configuration.fixtureMode || 0
     readonly property string cfgCityId: String(Plasmoid.configuration.cityPageId || "on-143").trim()
-    readonly property string cfgBbox: String(Plasmoid.configuration.alertBbox || "").replace(/\s+/g, "")
+    // Four numbers (west,south,east,north) or nothing; anything else (e.g. a hand-edited config) skips the alerts
+    // request and falls back to the city page's warnings.
+    readonly property string cfgBbox: {
+        var b = String(Plasmoid.configuration.alertBbox || "").replace(/\s+/g, "")
+        return /^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$/.test(b) ? b : ""
+    }
     readonly property int cfgRefreshMin: Math.max(1, Plasmoid.configuration.refreshMinutes || 15)
     readonly property string cfgForecastUrl: String(Plasmoid.configuration.forecastPageUrl || "")
     readonly property string cfgAlertsUrl: String(Plasmoid.configuration.alertsPageUrl || "")
@@ -63,6 +68,7 @@ Item {
     property var activeXhrs: []
     property var currentReq: null            // the in-flight request record (see startFetch)
     property int lastMode: -1
+    property string lastPlace: ""            // city + alert area the model belongs to
 
     function links() {
         return { forecast: cfgForecastUrl, alerts: cfgAlertsUrl }
@@ -73,7 +79,7 @@ Item {
     }
 
     function alertsUrl() {
-        return apiBase + "/weather-alerts/items?f=json&lang=en&bbox=" + cfgBbox
+        return apiBase + "/weather-alerts/items?f=json&lang=en&bbox=" + encodeURIComponent(cfgBbox)
     }
 
     function scheduleNext(ms) {
@@ -105,6 +111,16 @@ Item {
                 error = ""
             }
             lastMode = cfgMode
+        }
+        var place = cfgCityId + "|" + cfgBbox
+        if (lastPlace !== place) {
+            // A different city: don't keep showing the old one's weather while (or if) the new one fails to load.
+            if (lastPlace !== "") {
+                model = null
+                lastFetch = null
+                error = ""
+            }
+            lastPlace = place
         }
         if (cfgMode === 1) {
             abortPending()
@@ -232,7 +248,9 @@ Item {
                 console.warn("ecweather: buildModel threw: " + e)
                 built = null
             }
-            if (built && (built.periods.length > 0 || built.current.tempC !== null)) {
+            // A page with current conditions but no forecast (EC backend hiccup) must not blank the forecast we
+            // have; it's only good enough when there's nothing else to show.
+            if (built && (built.periods.length > 0 || (model === null && built.current.tempC !== null))) {
                 model = built
                 lastFetch = new Date()
                 error = ""

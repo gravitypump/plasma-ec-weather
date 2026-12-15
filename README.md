@@ -42,7 +42,9 @@ are counted once.
 
 ## Install
 
-Needs KDE Plasma 6.
+Needs KDE Plasma 6 and an internet connection. It's a desktop widget, made to sit on the desktop rather than
+in a panel. It's designed with the [IBM Plex Sans](https://github.com/IBM/plex) font: install it for the intended
+look (`fonts-ibm-plex` on Debian and Ubuntu); without it your default font is used and everything still fits.
 
 1. Download **plasma-ec-weather.plasmoid** from the
    [latest release](https://github.com/gravitypump/plasma-ec-weather/releases/latest) (under **Assets**).
@@ -52,7 +54,8 @@ Needs KDE Plasma 6.
 4. Search the widget list for **EC Weather** and drag it onto the desktop.
 
 It starts at 700×560 and shows Toronto. Right-click it and choose **Configure EC Weather…** to pick your city
-(see [Choosing your city](#choosing-your-city)) or change its [size](#size).
+(see [Choosing your city](#choosing-your-city)) or change its [size](#size). The settings open on
+**About & Updates**; the other pages are in the sidebar.
 
 **Prefer a terminal?** These two commands do steps 1 to 3:
 
@@ -63,6 +66,8 @@ curl -LO https://github.com/gravitypump/plasma-ec-weather/releases/latest/downlo
 ```bash
 kpackagetool6 -t Plasma/Applet -i plasma-ec-weather.plasmoid
 ```
+
+(If it's already installed, use `-u` instead of `-i`.)
 
 ### Updating
 
@@ -78,8 +83,8 @@ open **Add or Manage Widgets…**, hover over EC Weather, click the trash button
 ## Choosing your city
 
 It starts on Toronto (observations from Pearson airport, alerts for the City of Toronto). To change it,
-right-click the widget and choose **Configure EC Weather…**, then search for your city on the **Location**
-page. All 844 Environment Canada city pages are bundled, so search is instant, works offline and ignores
+right-click the widget, choose **Configure EC Weather…**, click **Location** in the sidebar and search for your
+city. All 844 Environment Canada city pages are bundled, so search is instant, works offline and ignores
 accents ("montreal" finds Montréal). Add the province to narrow it down, e.g. "lloydminster sk".
 
 Picking a city also sets:
@@ -118,8 +123,19 @@ out and back in). **Update by hand** has the same steps for a terminal or a git 
 ![The About & Updates settings page](screenshots/settings-about.png)
 
 To stop the checks, turn off **Check GitHub for updates** on the same page; the widget then never contacts
-GitHub. The page also has the details Plasma's generic **About** page shows (author, licence, links);
+GitHub. **Update now** only installs packages attached to this repository's releases, downloaded over HTTPS. The page also has the details Plasma's generic **About** page shows (author, licence, links);
 Plasma adds that page to every widget's settings and it can't be removed, so you can ignore it.
+
+## Troubleshooting
+
+- **The widget doesn't show up after installing or updating.** Plasma caches widget code: log out and back in,
+  or run `systemctl --user restart plasma-plasmashell.service`.
+- **An amber dot and a message in the footer** (e.g. "Can't reach Environment Canada", or "Data may be out of
+  date"): the last refresh failed, so the card shows the last good data and keeps retrying. Click the message
+  to try again now, or right-click the widget and choose **Refresh now**.
+- **Alerts from a neighbouring region show up** (or yours don't): adjust the alert area under **Advanced** on
+  the Location page.
+- **Limitations:** Canadian cities only (it uses Environment Canada's data), and English text only for now.
 
 ## Development
 
