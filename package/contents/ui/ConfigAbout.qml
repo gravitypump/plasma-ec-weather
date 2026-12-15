@@ -102,7 +102,9 @@ ConfigPage {
         authorUrl: Plasmoid.metaData.authors.length > 0 && Plasmoid.metaData.authors[0].webAddress
             ? Plasmoid.metaData.authors[0].webAddress : "https://github.com/gravitypump"
         license: Plasmoid.metaData.license || "GPL-2.0-or-later"
-        copyright: Plasmoid.metaData.copyrightText || "\u00A9 2026 gravitypump"
+        // metadata's Copyright also carries the data notice for Plasma's own About tab; this page shows that
+        // notice in its Weather data row, so only the first line here.
+        copyright: (Plasmoid.metaData.copyrightText || "\u00A9 2026 gravitypump").split("\n")[0]
         latestVersion: page.cfg_latestVersion
         latestNotes: page.cfg_latestNotes
         latestUrl: page.cfg_latestUrl

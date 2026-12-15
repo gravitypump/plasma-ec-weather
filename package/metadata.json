@@ -13,10 +13,16 @@
         "Id": "io.github.gravitypump.gpweather",
         "License": "GPL-2.0-or-later",
         "Name": "GP Weather",
-        "Version": "2.02",
+        "Version": "2.03",
         "Website": "https://github.com/gravitypump/plasma-gp-weather",
         "BugReportUrl": "https://github.com/gravitypump/plasma-gp-weather/issues",
-        "Copyright": "© 2026 gravitypump"
+        "Copyright": "© 2026 gravitypump\n\nData Source: Environment and Climate Change Canada, under the ECCC Data Servers End-use Licence. Not affiliated with or endorsed by the Government of Canada.",
+        "OtherContributors": [
+            {
+                "Name": "Environment and Climate Change Canada (weather data)",
+                "Website": "https://eccc-msc.github.io/open-data/licence/readme_en"
+            }
+        ]
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }
