@@ -54,9 +54,8 @@ PlasmoidItem {
         }
     }
 
-    // Opens settings on the About & Updates page (config.qml puts it first for this one opening).
+    // Opens settings, which always start on About & Updates (the first page in config.qml).
     function openAbout() {
-        Plasmoid.configuration.openAboutNext = true
         Plasmoid.internalAction("configure").trigger()
     }
 

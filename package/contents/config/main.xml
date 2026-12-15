@@ -21,7 +21,5 @@
     <entry name="latestNotes" type="String"><default></default></entry>
     <entry name="latestAsset" type="String"><default></default></entry>
     <entry name="lastUpdateCheck" type="String"><default></default></entry>
-    <!-- Set by the widget's "Update available" link so the settings dialog opens on About & Updates. -->
-    <entry name="openAboutNext" type="Bool"><default>false</default></entry>
   </group>
 </kcfg>

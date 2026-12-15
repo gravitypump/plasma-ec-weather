@@ -17,7 +17,6 @@ KCM.SimpleKCM {
     property string cfg_latestNotes
     property string cfg_latestAsset
     property string cfg_lastUpdateCheck
-    property bool cfg_openAboutNext: false
 
     property string cfg_cityPageIdDefault
     property string cfg_alertBboxDefault
@@ -31,5 +30,4 @@ KCM.SimpleKCM {
     property string cfg_latestNotesDefault
     property string cfg_latestAssetDefault
     property string cfg_lastUpdateCheckDefault
-    property bool cfg_openAboutNextDefault
 }

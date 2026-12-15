@@ -141,8 +141,8 @@ a GitHub release tagged `vX.Y` with a `plasma-ec-weather-X.Y.plasmoid` asset (a 
 - The widget checks `releases/latest` about 90 s after login and then whenever 12 hours have passed (an hourly
   timer looks), only when `updateCheck` is on. If the API fails it falls back to `metadata.json` on `main`.
   Results go into the `latest*` and `lastUpdateCheck` config keys, which is how the settings dialog sees them.
-- The footer's "Update available" sets `openAboutNext` and triggers the configure action. Plasma always opens
-  the first page, so `config.qml` reads the flag once, clears it, and puts About & Updates first that time.
+- The footer's "Update available" triggers the configure action. Plasma always opens the first page, and
+  About & Updates is always first in `config.qml`, so that's where it lands.
 - About & Updates checks again on open if the last check is over an hour old. **Update now** runs, through
   Plasma's executable engine, a download of the asset plus `kpackagetool6 -t Plasma/Applet -u`. Only URLs of
   this repository's release assets pass `isTrustedAsset`, and that pattern also keeps the URL safe to quote in
