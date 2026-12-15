@@ -240,5 +240,38 @@ eq(CC.settingsFor(CC.byId(CL, "on-118")), { cityPageId: "on-118", alertBbox: "-7
     alertsPageUrl: "https://weather.gc.ca/en/location/index.html?coords=45.4,-75.69" }, "settingsFor Ottawa");
 eq(CC.label(CC.byId(CL, "qc-147")), "Montréal, QC", "label");
 
+// ---------------------------------------------------------------- 9. update checks
+const U = lib.loadQmlLib("code/updates.js");
+const meta = JSON.parse(fs.readFileSync(require("path").join(lib.PKG, "..", "metadata.json"), "utf8"));
+ok(U.isVersion(meta.KPlugin.Version), "metadata.json version is a plain decimal: " + meta.KPlugin.Version);
+eq([U.isNewer("1.1", "1.09"), U.isNewer("1.11", "1.1"), U.isNewer("2.0", "1.99"), U.isNewer("1.1", "1.1"), U.isNewer("1.0", "1.1")],
+    [true, true, true, false, false], "isNewer compares decimals");
+eq([U.isNewer("v1.2", "1.1"), U.isNewer("", "1.1"), U.isNewer("1.2", ""), U.isNewer("1.2.3", "1.1"), U.isNewer("abc", "1.0")],
+    [true, false, false, false, false], "isNewer: v prefix ok, junk never newer");
+const A = "https://github.com/gravitypump/plasma-ec-weather/releases/download/v1.2/plasma-ec-weather-1.2.plasmoid";
+eq([U.isTrustedAsset(A),
+    U.isTrustedAsset(A.replace("gravitypump", "someoneelse")),
+    U.isTrustedAsset(A.replace(".plasmoid", ".sh")),
+    U.isTrustedAsset(A + "?x=1"),
+    U.isTrustedAsset(A.replace("plasma-ec-weather-1.2", "a$(rm -rf ~)")),
+    U.isTrustedAsset("http://github.com/gravitypump/plasma-ec-weather/releases/download/v1.2/x.plasmoid")],
+    [true, false, false, false, false, false], "only this repo's https .plasmoid assets are trusted");
+const rel = U.parseRelease({ tag_name: "v1.2", html_url: "https://github.com/gravitypump/plasma-ec-weather/releases/tag/v1.2",
+    body: "## What's new\n\n- **Faster** search\n- See [docs](https://x)\n", draft: false, prerelease: false,
+    published_at: "2027-01-01T00:00:00Z",
+    assets: [{ browser_download_url: "https://evil.example/x.plasmoid" }, { browser_download_url: A }] });
+eq(rel, { version: "1.2", url: "https://github.com/gravitypump/plasma-ec-weather/releases/tag/v1.2",
+    notes: "What's new\n\n• Faster search\n• See docs", asset: A, published: "2027-01-01T00:00:00Z" }, "parseRelease");
+eq([U.parseRelease({ tag_name: "v1.3", draft: true }), U.parseRelease({ tag_name: "nightly" }), U.parseRelease(null)],
+    [null, null, null], "parseRelease skips drafts, odd tags, junk");
+eq(U.parseRelease({ tag_name: "1.2", html_url: "https://evil.example/" }).url, U.RELEASES_URL, "release url limited to this repo");
+eq(U.parseMetadata(meta).version, meta.KPlugin.Version, "parseMetadata reads metadata.json");
+const cmd = U.installCommand(A);
+ok(cmd.indexOf('"' + A + '"') !== -1 && cmd.indexOf("kpackagetool6 -t Plasma/Applet -u") !== -1, "installCommand downloads and upgrades");
+eq(U.installCommand("https://evil.example/x.plasmoid"), "", "installCommand refuses untrusted urls");
+eq([U.ago("2027-01-01T00:00:00Z", Date.parse("2027-01-01T00:00:20Z")), U.ago("2027-01-01T00:00:00Z", Date.parse("2027-01-01T00:05:00Z")),
+    U.ago("2027-01-01T00:00:00Z", Date.parse("2027-01-01T03:00:00Z")), U.ago("2027-01-01T00:00:00Z", Date.parse("2027-01-03T00:00:00Z")), U.ago("", 0)],
+    ["just now", "5 minutes ago", "3 hours ago", "2 days ago", "never"], "ago");
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

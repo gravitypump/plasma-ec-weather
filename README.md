@@ -18,7 +18,9 @@ It is built to be read from across a room on a TV, and still looks right on a mo
 - Click a day for EC's full forecast wording; click anywhere else to open the forecast on weather.gc.ca.
 - Refreshes every 15 minutes, retries when the network isn't up yet, refreshes after sleep, and tells you
   quietly when data is stale or EC can't be reached.
-- Pure QML and JavaScript: nothing to compile, no API key, talks only to `api.weather.gc.ca`.
+- Tells you quietly when a new version is out, and can update itself from the settings.
+- Pure QML and JavaScript: nothing to compile, no API key. It talks to `api.weather.gc.ca` for weather and,
+  unless you turn it off, to GitHub twice a day to look for updates.
 
 | Day details | Alerts | Cold day |
 |---|---|---|
@@ -70,12 +72,26 @@ Picking a city also sets:
 | Forecast link | the city's page on weather.gc.ca, opened when you click the widget |
 | Alerts link | the same page, which lists the city's active alerts |
 
+![The Location settings page](screenshots/settings-location.png)
+
 They're under **Advanced**, where you can adjust them, for example if alerts from a neighbouring region show
 up. Toronto keeps its hand-picked defaults, including the City of Toronto (ON61) warnings page. The same page
 sets how often it refreshes (every 15 minutes by default).
 
 Times are shown in your computer's time zone, so a city in another zone shows its sunrise and hourly times in
 your local time.
+
+## Updates
+
+When a newer version is published, a subdued **Update available** appears in the widget's footer. Clicking it
+opens **About & Updates** in the widget's settings, which shows your version, the new one and what changed.
+**Update now** downloads the release from GitHub and installs it; then **Restart Plasma now** loads it (or log
+out and back in). **Update by hand** has the same steps for a terminal or a git clone.
+
+![The About & Updates settings page](screenshots/settings-about.png)
+
+To stop the checks, turn off **Check GitHub for updates** on the same page; the widget then never contacts
+GitHub. Plasma also adds its own generic **About** page to every widget's settings.
 
 ## Development
 

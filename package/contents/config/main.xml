@@ -13,5 +13,15 @@
     <entry name="refreshMinutes" type="Int"><default>15</default></entry>
     <!-- Test mode: 0 = live, 1 = stub model (fixtures/sample-model.json), 2 = raw fixtures run through the real parser (with sample alerts). -->
     <entry name="fixtureMode" type="Int"><default>0</default></entry>
+    <!-- Update check against GitHub releases (About & Updates page). -->
+    <entry name="updateCheck" type="Bool"><default>true</default></entry>
+    <!-- Written by the update check; not user settings. -->
+    <entry name="latestVersion" type="String"><default></default></entry>
+    <entry name="latestUrl" type="String"><default></default></entry>
+    <entry name="latestNotes" type="String"><default></default></entry>
+    <entry name="latestAsset" type="String"><default></default></entry>
+    <entry name="lastUpdateCheck" type="String"><default></default></entry>
+    <!-- Set by the widget's "Update available" link so the settings dialog opens on About & Updates. -->
+    <entry name="openAboutNext" type="Bool"><default>false</default></entry>
   </group>
 </kcfg>

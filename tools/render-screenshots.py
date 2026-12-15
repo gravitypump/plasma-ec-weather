@@ -2,7 +2,9 @@
 """Render the README screenshots offscreen.
 
 Draws WeatherView.qml (the whole card, no Plasma imports) with the fixture data in a few states, at the
-Plasma scale the widget was designed for, and puts each on a plain dark background.
+Plasma scale the widget was designed for, and puts each on a plain dark background. Also renders the two
+settings pages (Location with a search typed in, and About & Updates showing an available update) in the
+current Plasma colour scheme.
 
 Usage:  python3 tools/render-screenshots.py [--size 700x560] [--out screenshots]
 Needs:  PyQt6 (system Qt 6 with Breeze icons), Pillow.
@@ -15,6 +17,7 @@ import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_SCALE_FACTOR", "1.25")
 os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
+os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
 os.environ["QML_DISABLE_DISK_CACHE"] = "1"
 
 from PyQt6.QtCore import QTimer, QUrl  # noqa: E402
@@ -33,6 +36,49 @@ SHOTS = [
     ("alerts", "alerts", "Alert sheet open"),
     ("cold", "cold", "Cold day with wind chill"),
 ]
+
+# Settings pages: name -> (width, height, QML body, text to type in the city search or None)
+SETTINGS = [
+    ("settings-location", 720, 760, r"""
+    Ui.ConfigLocation {
+        anchors.fill: parent
+        cfg_cityPageId: "on-143"; cfg_cityPageIdDefault: "on-143"
+        cfg_alertBbox: "-79.40,43.64,-79.37,43.67"; cfg_alertBboxDefault: "-79.40,43.64,-79.37,43.67"
+        cfg_forecastPageUrl: "https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383"
+        cfg_forecastPageUrlDefault: "https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383"
+        cfg_alertsPageUrl: "https://weather.gc.ca/warnings/report_e.html?ON61"
+        cfg_alertsPageUrlDefault: "https://weather.gc.ca/warnings/report_e.html?ON61"
+        cfg_refreshMinutes: 15
+    }""", "lon"),
+    ("settings-about", 720, 760, r"""
+    Flickable {
+        anchors.fill: parent
+        contentHeight: about.implicitHeight + 40
+        Settings.AboutView {
+            id: about
+            x: 20; y: 20; width: parent.width - 40
+            installedVersion: "1.1"
+            latestVersion: "1.2"
+            latestNotes: "\u2022 Sample release notes for the screenshot\n\u2022 Shown here when a newer version is published"
+            latestUrl: "https://github.com/gravitypump/plasma-ec-weather/releases"
+            hasPackage: true
+            lastCheck: new Date().toISOString()
+        }
+    }""", None),
+]
+
+SETTINGS_HARNESS = r"""
+import QtQuick
+import org.kde.kirigami as Kirigami
+import "%(ui)s" as Ui
+import "%(ui)s/settings" as Settings
+
+Rectangle {
+    width: %(w)d; height: %(h)d
+    color: Kirigami.Theme.backgroundColor
+    %(body)s
+}
+"""
 
 HARNESS = r"""
 import QtQuick
@@ -109,19 +155,23 @@ def main():
     views = []
     failed = []
 
+    urls = {
+        "ui": file_url(os.path.join(CONTENTS, "ui")),
+        "fx": file_url(os.path.join(CONTENTS, "fixtures")),
+        "code": file_url(os.path.join(CONTENTS, "code")),
+    }
+    jobs = [(name, HARNESS % dict(urls, w=w, h=h, mode=mode), None) for name, mode, _ in SHOTS]
+    jobs += [(name, SETTINGS_HARNESS % dict(urls, w=sw, h=sh, body=body), search)
+             for name, sw, sh, body, search in SETTINGS]
+
     def run(i=0):
-        if i >= len(SHOTS):
+        if i >= len(jobs):
             app.quit()
             return
-        name, mode, _ = SHOTS[i]
+        name, text, search = jobs[i]
         qml = os.path.join(tmp, "Harness_%s.qml" % name)
         with open(qml, "w") as f:
-            f.write(HARNESS % {
-                "ui": file_url(os.path.join(CONTENTS, "ui")),
-                "fx": file_url(os.path.join(CONTENTS, "fixtures")),
-                "code": file_url(os.path.join(CONTENTS, "code")),
-                "w": w, "h": h, "mode": mode,
-            })
+            f.write(text)
         v = QQuickView()
         v.setColor(QColor(0, 0, 0, 0))
         v.setSource(QUrl.fromLocalFile(qml))
@@ -130,6 +180,11 @@ def main():
             failed.append(name)
         v.show()
         views.append(v)
+        if search:
+            from PyQt6.QtCore import QObject
+            field = v.rootObject().findChild(QObject, "citySearch")
+            if field is not None:
+                field.setProperty("text", search)
 
         def grab():
             raw = os.path.join(tmp, name + ".png")

@@ -10,3 +10,6 @@ __pycache__/
 # Output of tests/live.js and tools/render-screenshots.py scratch runs
 tests/out/
 tools/out/
+
+# Release packages (attached to GitHub releases)
+dist/

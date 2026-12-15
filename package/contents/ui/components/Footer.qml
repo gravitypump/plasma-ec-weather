@@ -1,5 +1,5 @@
-// "Environment Canada · Toronto Pearson · updated 8:00 PM" plus a quiet
-// status indicator on the right (updating / stale / offline).
+// "Environment Canada · Toronto Pearson · updated 8:00 PM" plus, on the right, a quiet
+// "Update available" link (when a newer release exists) and the status indicator (updating / stale / offline).
 import QtQuick
 import QtQuick.Layouts
 
@@ -10,7 +10,9 @@ Item {
     property bool loading: false
     property bool stale: false
     property string error: ""
+    property string updateVersion: ""      // newer release version, "" when none (or checks are off)
     signal refreshRequested()
+    signal updateClicked()
 
     implicitHeight: st.fpx(15, 14) * 1.5
 
@@ -18,7 +20,7 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: f.st.px(10)
+        spacing: f.st.px(14)
 
         Text {
             Layout.fillWidth: true
@@ -34,44 +36,83 @@ Item {
             elide: Text.ElideRight
         }
 
-        Row {
-            id: statusRow
-            visible: f.status !== ""
-            spacing: f.st.px(7)
+        // ---- Update available (subdued; brightens on hover) ----
+        Item {
+            visible: f.updateVersion !== ""
             Layout.alignment: Qt.AlignVCenter
+            implicitWidth: updateRow.implicitWidth
+            implicitHeight: updateRow.implicitHeight
 
-            Rectangle {
-                id: dot
-                anchors.verticalCenter: parent.verticalCenter
-                width: f.st.px(8); height: width; radius: width / 2
-                color: f.status === "error" ? f.st.amber : f.status === "stale" ? "#C9A66B" : f.st.rain
-                SequentialAnimation on opacity {
-                    running: f.status === "loading"
-                    loops: Animation.Infinite
-                    alwaysRunToEnd: true
-                    NumberAnimation { from: 1; to: 0.25; duration: 600; easing.type: Easing.InOutSine }
-                    NumberAnimation { from: 0.25; to: 1; duration: 600; easing.type: Easing.InOutSine }
+            Row {
+                id: updateRow
+                spacing: f.st.px(5)
+                opacity: updateMouse.containsMouse ? 1 : 0.85
+                Text {
+                    text: "↑"
+                    color: f.st.rain
+                    font.family: f.st.family
+                    font.weight: Font.Medium
+                    font.pixelSize: f.st.fpx(15, 14)
+                }
+                Text {
+                    text: "Update available"
+                    color: updateMouse.containsMouse ? f.st.text : f.st.text2
+                    font.family: f.st.family
+                    font.pixelSize: f.st.fpx(15, 14)
+                    font.underline: updateMouse.containsMouse
                 }
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: f.status === "error" ? f.error
-                    : f.status === "stale" ? "Data may be out of date"
-                    : "Updating…"
-                color: f.status === "error" ? f.st.amber : f.st.text2
-                font.family: f.st.family
-                font.pixelSize: f.st.fpx(15, 14)
-                elide: Text.ElideRight
-                width: Math.min(implicitWidth, f.width * 0.5)
+            MouseArea {
+                id: updateMouse
+                anchors.fill: parent
+                anchors.margins: -f.st.px(6)
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: f.updateClicked()
             }
         }
-    }
 
-    MouseArea {
-        anchors.fill: parent
-        anchors.leftMargin: parent.width - statusRow.width - f.st.px(10)
-        enabled: f.status === "error" || f.status === "stale"
-        cursorShape: Qt.PointingHandCursor
-        onClicked: f.refreshRequested()
+        // ---- Status: updating / stale / error ----
+        Item {
+            visible: f.status !== ""
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: statusRow.implicitWidth
+            implicitHeight: statusRow.implicitHeight
+
+            Row {
+                id: statusRow
+                spacing: f.st.px(7)
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: f.st.px(8); height: width; radius: width / 2
+                    color: f.status === "error" ? f.st.amber : f.status === "stale" ? "#C9A66B" : f.st.rain
+                    SequentialAnimation on opacity {
+                        running: f.status === "loading"
+                        loops: Animation.Infinite
+                        alwaysRunToEnd: true
+                        NumberAnimation { from: 1; to: 0.25; duration: 600; easing.type: Easing.InOutSine }
+                        NumberAnimation { from: 0.25; to: 1; duration: 600; easing.type: Easing.InOutSine }
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: f.status === "error" ? f.error
+                        : f.status === "stale" ? "Data may be out of date"
+                        : "Updating…"
+                    color: f.status === "error" ? f.st.amber : f.st.text2
+                    font.family: f.st.family
+                    font.pixelSize: f.st.fpx(15, 14)
+                    elide: Text.ElideRight
+                    width: Math.min(implicitWidth, f.width * 0.45)
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                enabled: f.status === "error" || f.status === "stale"
+                cursorShape: Qt.PointingHandCursor
+                onClicked: f.refreshRequested()
+            }
+        }
     }
 }

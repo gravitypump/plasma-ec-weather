@@ -14,7 +14,9 @@ Item {
     property bool stale: false
     property string fallbackForecastUrl: ""
     property string fallbackAlertsUrl: ""
+    property string updateVersion: ""      // shown as a quiet "Update available" in the footer
     signal refreshRequested()
+    signal updateClicked()
 
     readonly property var alerts: wx && wx.alerts ? wx.alerts : []
     readonly property var days: wx && wx.days ? wx.days : []
@@ -122,7 +124,9 @@ Item {
             loading: view.loading
             stale: view.stale
             error: view.wxError
+            updateVersion: view.updateVersion
             onRefreshRequested: view.refreshRequested()
+            onUpdateClicked: view.updateClicked()
         }
     }
 
