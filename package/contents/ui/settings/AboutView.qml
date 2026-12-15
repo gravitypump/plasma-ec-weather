@@ -278,11 +278,10 @@ ColumnLayout {
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "2. Install it from a terminal (or with Add Widgets → Get New → Install Widget From Local File):"
+                text: "2. Install it with Add or Manage Widgets… → Get New… → Install Widget From Local File…, or from a terminal:"
             }
             CommandRow {
-                command: "kpackagetool6 -t Plasma/Applet -u ~/Downloads/plasma-ec-weather-"
-                    + (view.latestVersion || "X.Y") + ".plasmoid"
+                command: "kpackagetool6 -t Plasma/Applet -u ~/Downloads/plasma-ec-weather.plasmoid"
             }
             QQC2.Label {
                 Layout.fillWidth: true

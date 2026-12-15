@@ -44,23 +44,36 @@ are counted once.
 
 Needs KDE Plasma 6.
 
+1. Download **plasma-ec-weather.plasmoid** from the
+   [latest release](https://github.com/gravitypump/plasma-ec-weather/releases/latest) (under **Assets**).
+2. Right-click the desktop and choose **Add or Manage Widgets…**.
+3. In the panel that opens, click **Get New…**, then **Install Widget From Local File…**, and pick the file
+   you downloaded.
+4. Search the widget list for **EC Weather** and drag it onto the desktop.
+
+It starts at 700×560 and shows Toronto. Right-click it and choose **Configure EC Weather…** to pick your city
+(see [Choosing your city](#choosing-your-city)) or change its [size](#size).
+
+**Prefer a terminal?** These two commands do steps 1 to 3:
+
 ```bash
-git clone https://github.com/gravitypump/plasma-ec-weather.git
-cd plasma-ec-weather
-kpackagetool6 -t Plasma/Applet -i package
+curl -LO https://github.com/gravitypump/plasma-ec-weather/releases/latest/download/plasma-ec-weather.plasmoid
 ```
 
-Then right-click the desktop, choose **Add or Manage Widgets…**, search for **EC Weather** and drag it onto the
-desktop. It starts at 700×560; to make it smaller or larger, use the **Size** page in its settings
-(see [Size](#size)) rather than dragging its edges.
-
-To update after pulling changes:
-
 ```bash
-kpackagetool6 -t Plasma/Applet -u package
+kpackagetool6 -t Plasma/Applet -i plasma-ec-weather.plasmoid
 ```
 
-Plasma caches widget code, so log out and back in (or restart plasmashell) to see the new version.
+### Updating
+
+The widget looks for new versions on its own. When one is out, **Update available** appears in its footer:
+click it, then **Update now** and **Restart Plasma now**. See [Updates](#updates).
+
+### Removing
+
+Right-click the widget and choose **Remove EC Weather** to take it off the desktop. To uninstall it completely,
+open **Add or Manage Widgets…**, hover over EC Weather, click the trash button on its tile, then click
+**Uninstall (1 Widget)** at the bottom of the panel.
 
 ## Choosing your city
 
@@ -109,6 +122,19 @@ GitHub. The page also has the details Plasma's generic **About** page shows (aut
 Plasma adds that page to every widget's settings and it can't be removed, so you can ignore it.
 
 ## Development
+
+To run the widget straight from a clone of this repository:
+
+```bash
+git clone https://github.com/gravitypump/plasma-ec-weather.git
+```
+
+```bash
+kpackagetool6 -t Plasma/Applet -i plasma-ec-weather/package
+```
+
+After changing the code, run `kpackagetool6 -t Plasma/Applet -u package` from the clone. Plasma caches widget
+code, so restart plasmashell (or log out and back in) to see the change.
 
 - `node tests/run.js`: offline tests of the parser against real EC responses and synthetic forecast sentences.
 - `node tests/live.js`: checks the live API for several cities and the national alert list.

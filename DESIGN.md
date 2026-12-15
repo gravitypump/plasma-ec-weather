@@ -143,7 +143,9 @@ Versions are decimals with two places in `metadata.json` (1.10, 1.21, 2.00), com
 Two places keep GitHub's release order, which reads tags as semantic versions, in step with the numeric
 order; `tests/run.js` checks the format. The first releases were tagged v1.1 and v1.2 and have been renamed
 v1.10 and v1.20. Each version is published as
-a GitHub release tagged `vX.Y` with a `plasma-ec-weather-X.Y.plasmoid` asset (a zip of `package/`).
+a GitHub release tagged `vX.YZ` with one asset, `plasma-ec-weather.plasmoid` (a zip of `package/`). The file name
+has no version so `releases/latest/download/plasma-ec-weather.plasmoid` always gets the newest; releases up to
+1.22 used versioned names.
 
 - The widget checks `releases/latest` about 90 s after login and then whenever 12 hours have passed (an hourly
   timer looks), only when `updateCheck` is on. If the API fails it falls back to `metadata.json` on `main`.
