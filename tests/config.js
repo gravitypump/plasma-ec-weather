@@ -93,5 +93,20 @@ for (const [key, [, , prop]] of Object.entries(NEW)) {
     ok(view && re.test(view[1]), "main.qml passes configuration." + key + " as WeatherView." + prop);
 }
 
+// Plasma's own About tab shows Copyright and each author/credit name as single labels that never wrap, centred in a
+// column as wide as the widest one: a long or multi-line value pushes the page off the dialog (seen in 2.03).
+{
+    const meta = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package", "metadata.json"), "utf8")).KPlugin;
+    const lines = [["Copyright", meta.Copyright || ""]]
+        .concat((meta.Authors || []).map(a => ["author " + a.Name, a.Name]))
+        .concat((meta.OtherContributors || []).map(a => ["credit " + a.Name, a.Name]));
+    for (const [what, text] of lines) {
+        ok(text.indexOf("\n") === -1, "metadata " + what + ": no line breaks (Plasma's About tab shows them on one line)");
+        ok(text.length <= 60, "metadata " + what + ": at most 60 characters (" + text.length + ")");
+    }
+    ok((meta.OtherContributors || []).some(a => /Environment and Climate Change Canada/.test(a.Name)
+        && /eccc-msc\.github\.io\/open-data\/licence/.test(a.Website || "")),
+        "About tab credits Environment and Climate Change Canada, linking the data licence");
+}
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);
