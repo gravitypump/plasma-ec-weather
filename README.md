@@ -91,7 +91,8 @@ out and back in). **Update by hand** has the same steps for a terminal or a git 
 ![The About & Updates settings page](screenshots/settings-about.png)
 
 To stop the checks, turn off **Check GitHub for updates** on the same page; the widget then never contacts
-GitHub. Plasma also adds its own generic **About** page to every widget's settings.
+GitHub. The page also has the details Plasma's generic **About** page shows (author, licence, links);
+Plasma adds that page to every widget's settings and it can't be removed, so you can ignore it.
 
 ## Development
 

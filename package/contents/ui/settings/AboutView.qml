@@ -12,6 +12,10 @@ ColumnLayout {
     id: view
 
     property string installedVersion: ""
+    property string authorName: "gravitypump"
+    property string authorUrl: "https://github.com/gravitypump"
+    property string license: "GPL-2.0+"
+    property string copyright: "\u00A9 2026 gravitypump"
     property string latestVersion: ""
     property string latestNotes: ""
     property string latestUrl: ""
@@ -71,8 +75,11 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 opacity: 0.75
             }
-            Rectangle {
+            RowLayout {
                 Layout.topMargin: Kirigami.Units.smallSpacing
+                spacing: Kirigami.Units.largeSpacing
+
+            Rectangle {
                 implicitWidth: versionLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
                 implicitHeight: versionLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
                 radius: height / 2
@@ -84,6 +91,14 @@ ColumnLayout {
                     text: "Version " + (view.installedVersion || "?")
                     font.weight: Font.DemiBold
                 }
+            }
+
+            // Byline: "by <avatar> gravitypump", opens the author's GitHub profile
+            QQC2.Label {
+                text: "by"
+                opacity: 0.6
+            }
+            AuthorLink {}
             }
         }
     }
@@ -287,26 +302,103 @@ ColumnLayout {
 
     Kirigami.Separator { Layout.fillWidth: true }
 
-    // ---------------------------------------------------------------- links and credits
-    Flow {
-        Layout.fillWidth: true
-        spacing: Kirigami.Units.largeSpacing
-        Kirigami.UrlButton { url: Updates.REPO_URL; text: "Project on GitHub" }
-        Kirigami.UrlButton { url: Updates.ISSUES_URL; text: "Report a problem" }
-        Kirigami.UrlButton { url: Updates.RELEASES_URL; text: "All releases" }
+    // ---------------------------------------------------------------- details (what Plasma's own About page shows)
+    Kirigami.Heading {
+        level: 4
+        text: "Details"
     }
-    QQC2.Label {
+
+    GridLayout {
         Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        opacity: 0.7
-        font: Kirigami.Theme.smallFont
-        textFormat: Text.StyledText
-        linkColor: Kirigami.Theme.linkColor
-        text: "Weather data from Environment and Climate Change Canada, licensed under the "
-            + "<a href=\"https://open.canada.ca/en/open-government-licence-canada\">Open Government Licence – Canada</a>. "
-            + "Not affiliated with the Government of Canada. EC Weather is free software under the GPL v2 or later."
-        onLinkActivated: function (link) { Qt.openUrlExternally(link) }
-        HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        columns: 2
+        columnSpacing: Kirigami.Units.largeSpacing * 2
+        rowSpacing: Kirigami.Units.smallSpacing * 1.5
+
+        DetailLabel { text: "Author" }
+        AuthorLink {}
+
+        DetailLabel { text: "Website" }
+        Kirigami.UrlButton {
+            url: Updates.REPO_URL
+            text: Updates.REPO_URL.replace("https://", "")
+        }
+
+        DetailLabel { text: "Get help" }
+        Kirigami.UrlButton {
+            url: Updates.ISSUES_URL
+            text: "Report a problem"
+        }
+
+        DetailLabel { text: "Releases" }
+        Kirigami.UrlButton {
+            url: Updates.RELEASES_URL
+            text: "All versions and release notes"
+        }
+
+        DetailLabel { text: "Licence" }
+        RowLayout {
+            spacing: Kirigami.Units.largeSpacing
+            QQC2.Label {
+                text: view.license === "GPL-2.0+" || view.license === "GPL-2.0-or-later"
+                    ? "GNU GPL v2 or later" : view.license
+            }
+            Kirigami.UrlButton {
+                url: Updates.REPO_URL + "/blob/main/LICENSE"
+                text: "Read licence"
+            }
+        }
+
+        DetailLabel { text: "Copyright" }
+        QQC2.Label { text: view.copyright }
+
+        DetailLabel {
+            text: "Weather data"
+            Layout.alignment: Qt.AlignRight | Qt.AlignTop
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            textFormat: Text.StyledText
+            linkColor: Kirigami.Theme.linkColor
+            text: "Environment and Climate Change Canada, under the "
+                + "<a href=\"https://open.canada.ca/en/open-government-licence-canada\">Open Government Licence \u2013 Canada</a>. "
+                + "Not affiliated with the Government of Canada."
+            onLinkActivated: function (link) { Qt.openUrlExternally(link) }
+            HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        }
+    }
+
+    component DetailLabel: QQC2.Label {
+        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+        opacity: 0.6
+    }
+
+    // Small initials avatar plus the author's name, linking to their GitHub profile.
+    component AuthorLink: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+        // Initials circle (drawn here so there's no extra library dependency)
+        Rectangle {
+            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+            radius: width / 2
+            color: Qt.alpha(Kirigami.Theme.highlightColor, 0.85)
+            QQC2.Label {
+                anchors.centerIn: parent
+                text: view.authorName.charAt(0).toUpperCase()
+                color: Kirigami.Theme.highlightedTextColor
+                font.weight: Font.Bold
+                font.pixelSize: parent.height * 0.55
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Qt.openUrlExternally(view.authorUrl)
+            }
+        }
+        Kirigami.UrlButton {
+            url: view.authorUrl
+            text: view.authorName
+        }
     }
 
     component CommandRow: RowLayout {
