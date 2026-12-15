@@ -139,7 +139,10 @@ every time; one also picked up a neighbouring county.
 
 ## Updates
 
-Versions are plain decimals in `metadata.json`, compared numerically (1.1 > 1.09). Each version is published as
+Versions are decimals with two places in `metadata.json` (1.10, 1.21, 2.00), compared numerically (1.20 > 1.12).
+Two places keep GitHub's release order, which reads tags as semantic versions, in step with the numeric
+order; `tests/run.js` checks the format. The first releases were tagged v1.1 and v1.2 and have been renamed
+v1.10 and v1.20. Each version is published as
 a GitHub release tagged `vX.Y` with a `plasma-ec-weather-X.Y.plasmoid` asset (a zip of `package/`).
 
 - The widget checks `releases/latest` about 90 s after login and then whenever 12 hours have passed (an hourly

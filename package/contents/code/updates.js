@@ -12,7 +12,8 @@ var METADATA_RAW = "https://raw.githubusercontent.com/" + REPO + "/main/package/
 
 var CHECK_INTERVAL_MS = 12 * 3600 * 1000
 
-// Versions are plain decimals ("1.1", "1.12", "2.0") compared numerically, so 1.1 > 1.09.
+// Versions are decimals with two places ("1.10", "1.21", "2.00") compared numerically, so 1.20 > 1.12. Older
+// one-place versions ("1.1", "1.2") still compare correctly: 1.1 equals 1.10.
 function isVersion(v) {
     return typeof v === "string" && /^\d+(\.\d+)?$/.test(v)
 }

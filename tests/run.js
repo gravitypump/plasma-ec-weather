@@ -248,6 +248,11 @@ eq(CC.label(CC.byId(CL, "qc-147")), "Montréal, QC", "label");
 const U = lib.loadQmlLib("code/updates.js");
 const meta = JSON.parse(fs.readFileSync(require("path").join(lib.PKG, "..", "metadata.json"), "utf8"));
 ok(U.isVersion(meta.KPlugin.Version), "metadata.json version is a plain decimal: " + meta.KPlugin.Version);
+// Always two decimals (1.20, not 1.2): GitHub orders releases as semantic versions, which read 1.2 as minor 2
+// and so put it below 1.12. With two decimals that order and the widget's numeric comparison agree.
+ok(/^\d+\.\d\d$/.test(meta.KPlugin.Version), "metadata.json version has two decimals (X.YZ): " + meta.KPlugin.Version);
+eq([U.isNewer("1.20", "1.12"), U.isNewer("1.21", "1.20"), U.isNewer("1.10", "1.1"), U.isNewer("1.2", "1.20"), U.isNewer("2.00", "1.99")],
+    [true, true, false, false, true], "isNewer: two-decimal versions, and 1.2 equals 1.20");
 eq([U.isNewer("1.1", "1.09"), U.isNewer("1.11", "1.1"), U.isNewer("2.0", "1.99"), U.isNewer("1.1", "1.1"), U.isNewer("1.0", "1.1")],
     [true, true, true, false, false], "isNewer compares decimals");
 eq([U.isNewer("v1.2", "1.1"), U.isNewer("", "1.1"), U.isNewer("1.2", ""), U.isNewer("1.2.3", "1.1"), U.isNewer("abc", "1.0")],
