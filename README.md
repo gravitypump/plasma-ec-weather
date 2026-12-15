@@ -57,41 +57,32 @@ Plasma caches widget code, so log out and back in (or restart plasmashell) to se
 
 ## Choosing your city
 
-It defaults to Toronto (observations from Pearson airport, alerts for the City of Toronto). There's no settings
-page yet; the settings live in the widget's config:
+It starts on Toronto (observations from Pearson airport, alerts for the City of Toronto). To change it,
+right-click the widget and choose **Configure EC Weather…**, then search for your city on the **Location**
+page. All 844 Environment Canada city pages are bundled, so search is instant, works offline and ignores
+accents ("montreal" finds Montréal). Add the province to narrow it down, e.g. "lloydminster sk".
 
-| Setting | Default | Meaning |
-|---|---|---|
-| `cityPageId` | `on-143` | EC city page id, e.g. `on-118` (Ottawa), `bc-74` (Vancouver), `ab-52` (Calgary) |
-| `alertBbox` | `-79.40,43.64,-79.37,43.67` | small box (minLon,minLat,maxLon,maxLat) inside your alert region |
-| `forecastPageUrl` | weather.gc.ca Toronto page | opened when you click the widget |
-| `alertsPageUrl` | weather.gc.ca ON61 warnings | opened from the alert sheet |
-| `refreshMinutes` | `15` | how often to refresh |
+Picking a city also sets:
 
-To list every city page id and name (about 840 cities; the download is around 30 MB):
+| Setting | What it's set to |
+|---|---|
+| Alert area | a small box (about 3 km across) around the city's forecast point, so alerts come from the city's own region |
+| Forecast link | the city's page on weather.gc.ca, opened when you click the widget |
+| Alerts link | the same page, which lists the city's active alerts |
 
-```bash
-curl -s "https://api.weather.gc.ca/collections/citypageweather-realtime/items?f=json&limit=1000" | python3 -c 'import json,sys; [print(f["id"], f["properties"]["name"]["en"]) for f in json.load(sys.stdin)["features"]]' | sort
-```
+They're under **Advanced**, where you can adjust them, for example if alerts from a neighbouring region show
+up. Toronto keeps its hand-picked defaults, including the City of Toronto (ON61) warnings page. The same page
+sets how often it refreshes (every 15 minutes by default).
 
-Keep `alertBbox` small and well inside your city so it doesn't pick up neighbouring regions' alerts.
-
-Set them from a terminal, for example for Ottawa:
-
-```bash
-qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
-var w = desktops()[0].widgets("io.github.gravitypump.ecweather")[0];
-w.currentConfigGroup = ["General"];
-w.writeConfig("cityPageId", "on-118");
-w.writeConfig("alertBbox", "-75.71,45.41,-75.68,45.43");
-w.writeConfig("forecastPageUrl", "https://weather.gc.ca/en/location/index.html?coords=45.42,-75.70");'
-```
+Times are shown in your computer's time zone, so a city in another zone shows its sunrise and hourly times in
+your local time.
 
 ## Development
 
 - `node tests/run.js`: offline tests of the parser against real EC responses and synthetic forecast sentences.
 - `node tests/live.js`: checks the live API for several cities and the national alert list.
 - `python3 tools/render-screenshots.py`: re-renders the screenshots offscreen (needs PyQt6 and Pillow).
+- `python3 tools/update-cities.py`: rebuilds the bundled city list from the live API (about a 30 MB download).
 
 [DESIGN.md](DESIGN.md) covers the structure, the data model and the parsing rules.
 

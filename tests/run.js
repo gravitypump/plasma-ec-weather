@@ -219,5 +219,26 @@ sm = E.buildModel(syn, null, Date.parse("2026-12-15T05:30:00Z"), LINKS);
 eq(sm.days.map(d => [d.key, d.label, d.shortLabel]), [["2026-12-14", "Today", "Mon"], ["2026-12-15", "Tue", "Tue"]], "after-midnight Tonight anchored by weekday");
 eq(sm.days[1].iconName, "weather-clear", "day icon from day period");
 
+// ---------------------------------------------------------------- 8. settings page: city list and picker
+const CL = lib.loadQmlLib("code/cities.js").cities;
+const CC = lib.loadQmlLib("code/cityconfig.js");
+ok(CL.length > 800, "bundled city list has " + CL.length + " cities");
+ok(CL.every(c => c.length === 7 && /^[a-z]{2}-[a-z0-9]+$/.test(c[0]) && typeof c[4] === "number" && typeof c[5] === "number"), "city entries well formed");
+eq(new Set(CL.map(c => c[0])).size, CL.length, "city ids unique");
+eq(CC.byId(CL, "on-143"), { id: "on-143", name: "Toronto", province: "ON", region: "City of Toronto", lat: 43.65, lon: -79.38 }, "byId Toronto");
+eq(CC.byId(CL, "xx-1"), null, "byId unknown");
+eq(CC.search(CL, "toronto", 5)[0].id, "on-143", "search: exact name first");
+eq(CC.search(CL, "montreal", 5)[0].name, "Montréal", "search: accent-insensitive");
+eq(CC.search(CL, "lloydminster").map(c => c.province).sort(), ["AB", "SK"], "search: same name in two provinces");
+eq(CC.search(CL, "lloydminster sk").map(c => c.id), ["sk-56"], "search: province narrows");
+eq(CC.search(CL, "  "), [], "search: blank query");
+eq(CC.search(CL, "zzzz"), [], "search: no match");
+ok(CC.search(CL, "a", 40).length === 40, "search: limit respected");
+ok(CC.search(CL, "ottawa").length >= 1 && CC.search(CL, "Ottawa")[0].name.indexOf("Ottawa") === 0, "search: case-insensitive, prefix ranked first");
+eq(CC.settingsFor(CC.byId(CL, "on-118")), { cityPageId: "on-118", alertBbox: "-75.710,45.385,-75.670,45.415",
+    forecastPageUrl: "https://weather.gc.ca/en/location/index.html?coords=45.4,-75.69",
+    alertsPageUrl: "https://weather.gc.ca/en/location/index.html?coords=45.4,-75.69" }, "settingsFor Ottawa");
+eq(CC.label(CC.byId(CL, "qc-147")), "Montréal, QC", "label");
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

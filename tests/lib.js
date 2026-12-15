@@ -23,6 +23,18 @@ function loadEcParse() {
     return new Function(body)();
 }
 
+// Load any ".pragma library" JS file under package/contents (e.g. "code/cityconfig.js") and return its
+// top-level functions and vars.
+function loadQmlLib(rel) {
+    let src = fs.readFileSync(path.join(PKG, rel), "utf8").replace(/^\.pragma library.*$/m, "");
+    const names = [];
+    const re = /^(?:function\s+|var\s+)([A-Za-z_$][\w$]*)/gm;
+    let m;
+    while ((m = re.exec(src)) !== null) names.push(m[1]);
+    // eslint-disable-next-line no-new-func
+    return new Function(src + "\nreturn {" + names.map(n => n + ": " + n).join(", ") + "};")();
+}
+
 // Load a QML-style fixture module (".pragma library" + "var data = {...};") and return its data.
 function loadQmlFixture(name) {
     let src = fs.readFileSync(path.join(PKG, "fixtures", name), "utf8");
@@ -165,4 +177,4 @@ function summarize(m) {
     return out.join("\n");
 }
 
-module.exports = { loadEcParse, loadQmlFixture, loadJson, validateModel, summarize, PKG, ROOT };
+module.exports = { loadEcParse, loadQmlLib, loadQmlFixture, loadJson, validateModel, summarize, PKG, ROOT };

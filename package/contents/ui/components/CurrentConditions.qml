@@ -41,30 +41,61 @@ Item {
                 color: st.text
                 font.family: st.family
                 font.weight: Font.Light
-                font.pixelSize: st.fpx(72)
+                // Shrinks a little when the condition below wraps, so the block keeps roughly the same height
+                // and the hourly strip and day cards don't get squeezed.
+                readonly property real size: conditionText.tier === 0 ? st.fpx(72) : (conditionText.tier === 1 ? st.fpx(62) : st.fpx(48))
+                font.pixelSize: size
                 // Plex has a generous line box; tighten it so the block sits compactly
                 lineHeightMode: Text.FixedHeight
-                lineHeight: Math.round(st.fpx(72) * 0.98)
+                lineHeight: Math.round(size * 0.98)
+            }
+            // Condition: one line at full size when it fits. Longer ones ("Light Rain and Drizzle") step down a
+            // size and wrap to two lines; extreme ones step down again and get three. Eliding is a last resort.
+            TextMetrics {
+                id: conditionFull
+                text: conditionText.text
+                font.family: st.family
+                font.weight: Font.Medium
+                font.pixelSize: st.fpx(20)
+            }
+            TextMetrics {
+                id: conditionSmaller
+                text: conditionText.text
+                font.family: st.family
+                font.weight: Font.Medium
+                font.pixelSize: st.fpx(17, 14)
             }
             Text {
+                id: conditionText
+                // 0 = one line full size, 1 = two lines smaller, 2 = three lines smallest.
+                // Word wrap wastes some of each line, so allow ~1.8 lines' worth of text for two lines.
+                readonly property int tier: conditionFull.advanceWidth <= width + 0.5 ? 0
+                    : (conditionSmaller.advanceWidth <= width * 1.8 ? 1 : 2)
                 text: cc.current ? cc.current.condition : ""
                 color: st.text
                 font.family: st.family
                 font.weight: Font.Medium
-                font.pixelSize: st.fpx(20)
+                font.pixelSize: tier === 0 ? st.fpx(20) : (tier === 1 ? st.fpx(17, 14) : st.fpx(15, 13))
+                lineHeight: tier === 0 ? 0.95 : 0.88
+                wrapMode: Text.WordWrap
+                maximumLineCount: tier + 1
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
+            // Feels-like stays on one line: "(wind chill)" is dropped when the full text doesn't fit.
+            TextMetrics {
+                id: feelsMetrics
+                text: feelsText.fullText
+                font.family: st.family
+                font.pixelSize: st.fpx(16, 14)
+            }
             Text {
+                id: feelsText
+                readonly property string shortText: cc.hasFeels ? "Feels like " + st.temp(cc.current.feelsLikeC) : ""
+                readonly property string fullText: cc.hasFeels && cc.current.feelsLikeKind
+                    ? shortText + " (" + cc.current.feelsLikeKind + ")" : shortText
                 visible: text !== ""
-                text: {
-                    if (!cc.current) return ""
-                    if (cc.hasFeels) {
-                        var k = cc.current.feelsLikeKind ? " (" + cc.current.feelsLikeKind + ")" : ""
-                        return "Feels like " + st.temp(cc.current.feelsLikeC) + k
-                    }
-                    return ""
-                }
+                text: feelsMetrics.advanceWidth <= width + 0.5 ? fullText : shortText
                 color: st.text2
                 font.family: st.family
                 font.pixelSize: st.fpx(16, 14)
