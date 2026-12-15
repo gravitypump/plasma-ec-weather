@@ -207,10 +207,10 @@ code, so restart plasmashell (or log out and back in) to see the change.
 
 ## Data and licence
 
-Contains information licensed under the
-[Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). Weather data is
-from Environment and Climate Change Canada via [api.weather.gc.ca](https://api.weather.gc.ca/). This project is
-not affiliated with or endorsed by the Government of Canada. The files in `package/contents/fixtures/` are
+Data Source: Environment and Climate Change Canada, via [api.weather.gc.ca](https://api.weather.gc.ca/), used
+under the [Environment and Climate Change Canada Data Servers End-use
+Licence](https://eccc-msc.github.io/open-data/licence/readme_en). The widget shows this credit on its
+**About & Updates** settings page. This project is not affiliated with or endorsed by the Government of Canada. The files in `package/contents/fixtures/` are
 EC responses saved for testing; the alert samples are edited and marked as test data.
 
 The code is licensed under the GNU General Public License v2.0 or later; see [LICENSE](LICENSE).

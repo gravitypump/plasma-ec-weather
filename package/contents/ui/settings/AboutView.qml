@@ -71,7 +71,7 @@ ColumnLayout {
             }
             QQC2.Label {
                 Layout.fillWidth: true
-                text: "Environment Canada weather for your Plasma desktop"
+                text: "Canadian weather for your Plasma desktop"
                 wrapMode: Text.Wrap
                 opacity: 0.75
             }
@@ -359,9 +359,9 @@ ColumnLayout {
             wrapMode: Text.Wrap
             textFormat: Text.StyledText
             linkColor: Kirigami.Theme.linkColor
-            text: "Environment and Climate Change Canada, under the "
-                + "<a href=\"https://open.canada.ca/en/open-government-licence-canada\">Open Government Licence \u2013 Canada</a>. "
-                + "Not affiliated with the Government of Canada."
+            text: "Data Source: Environment and Climate Change Canada, under the "
+                + "<a href=\"https://eccc-msc.github.io/open-data/licence/readme_en\">ECCC Data Servers End-use Licence</a>. "
+                + "Not affiliated with or endorsed by the Government of Canada."
             onLinkActivated: function (link) { Qt.openUrlExternally(link) }
             HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }

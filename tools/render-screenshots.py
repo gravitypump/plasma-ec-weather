@@ -78,7 +78,7 @@ SETTINGS = [
         Settings.AboutView {
             id: about
             x: 20; y: 20; width: parent.width - 40
-            installedVersion: "2.01"
+            installedVersion: "2.02"
             latestVersion: "2.10"
             latestNotes: "\u2022 Sample release notes for the screenshot\n\u2022 Shown here when a newer version is published"
             latestUrl: "https://github.com/gravitypump/plasma-gp-weather/releases"

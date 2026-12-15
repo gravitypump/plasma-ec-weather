@@ -8,12 +8,12 @@
             }
         ],
         "Category": "Environment and Weather",
-        "Description": "Environment Canada weather for any Canadian city: current conditions, the next 24 hours, a 5-day outlook with chance of precipitation and rain/snow amounts, and weather alerts. Adjustable size.",
+        "Description": "Weather for any Canadian city: current conditions, the next 24 hours, a 5-day outlook with chance of precipitation and rain/snow amounts, and weather alerts. Adjustable size.",
         "Icon": "weather-few-clouds",
         "Id": "io.github.gravitypump.gpweather",
         "License": "GPL-2.0-or-later",
         "Name": "GP Weather",
-        "Version": "2.01",
+        "Version": "2.02",
         "Website": "https://github.com/gravitypump/plasma-gp-weather",
         "BugReportUrl": "https://github.com/gravitypump/plasma-gp-weather/issues",
         "Copyright": "© 2026 gravitypump"

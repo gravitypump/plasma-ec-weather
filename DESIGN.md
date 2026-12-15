@@ -240,8 +240,8 @@ around #EDEFF2 on near-black, no large bright areas (kind to HDR and OLED). Rain
 use their own colour.
 
 Top to bottom: alert banner (only when there are alerts; opens a sheet with full text), current conditions,
-24-hour strip (temperature curve and per-hour POP bars), five day cards split day/night, footer with source,
-data age, next sun event and a status dot for errors, staleness and loading. The condition under the temperature uses one
+24-hour strip (temperature curve and per-hour POP bars), five day cards split day/night, footer with station,
+data age, optional next sun event and a status dot for errors, staleness and loading. The condition under the temperature uses one
 line at full size when it fits; longer ones step down a size and wrap to two lines, and extreme ones step down
 again to three, with the big temperature shrinking to match so the section's height (and the space left for the hourly strip and day cards) stays about the same. The
 feels-like line drops its "(wind chill)" suffix rather than wrapping. Clicking a day opens its full EC text;

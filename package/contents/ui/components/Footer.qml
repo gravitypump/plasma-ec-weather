@@ -1,4 +1,4 @@
-// "Environment Canada · Toronto Pearson · updated 12 min ago", optionally "· Sunset in 2 h 10 min", plus, on the right, a quiet
+// "Toronto Pearson · updated 12 min ago", optionally "· Sunset in 2 h 10 min", plus, on the right, a quiet
 // "Update available" link (when a newer release exists) and the status indicator (updating / stale / offline).
 import QtQuick
 import QtQuick.Layouts
@@ -32,20 +32,18 @@ Item {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             clip: true
+            // Room the station name keeps before the sun countdown gives way: about a short name's worth.
+            // (The data credit lives on the About & Updates page; the licence sets no placement.)
             TextMetrics {
                 id: sourceMin
-                text: f.st.tr("ec")
+                text: "Toronto"
                 font.family: f.st.family
                 font.pixelSize: f.st.fpx(15, 14)
             }
             Text {
                 id: sourceText
                 width: Math.min(implicitWidth, parent.width - timeText.implicitWidth - (sunText.visible ? sunText.implicitWidth : 0))
-                text: {
-                    var parts = [f.st.tr("ec")]
-                    if (f.model && f.model.stationName) parts.push(f.st.shortStation(f.model.stationName))
-                    return parts.join("  ·  ")
-                }
+                text: f.model && f.model.stationName ? f.st.shortStation(f.model.stationName) : ""
                 color: f.st.footerText
                 font.family: f.st.family
                 font.pixelSize: f.st.fpx(15, 14)
@@ -56,7 +54,7 @@ Item {
                 visible: text !== ""
                 text: {
                     var iso = f.model && f.model.updated ? Date.parse(f.model.updated) : NaN
-                    return isNaN(iso) ? "" : "  ·  " + I18n.ageText(f.st.lang, f.nowMs - iso)
+                    return isNaN(iso) ? "" : (sourceText.text !== "" ? "  ·  " : "") + I18n.ageText(f.st.lang, f.nowMs - iso)
                 }
                 color: f.st.footerText
                 font.family: f.st.family
