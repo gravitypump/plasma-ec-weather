@@ -3,12 +3,20 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import "../../code/i18n.js" as I18n
 
 Item {
     id: card
     property var st
     property var day: null
+    property bool showUv: false            // UV chip allowed by the Display setting (Auto/On/Off already resolved)
+    property bool showWindChill: false
+    property bool chipRow: false           // reserve a row for chips (set when any day shows one, so cards stay equal)
     signal activated()
+
+    readonly property var uvIndex: showUv && day && day.uv && st.isNum(day.uv.index) ? day.uv.index : null
+    readonly property var chillValue: showWindChill && day && day.windChill && st.isNum(day.windChill.value)
+        ? day.windChill.value : null
 
     readonly property real r: st.px(14)
 
@@ -54,12 +62,16 @@ Item {
             spacing: card.st.px(4)
             Text {
                 Layout.fillWidth: true
-                text: card.day ? card.day.label : ""
+                id: dayLabel
+                // "Aujourd'hui" is wide: use "Auj." when it doesn't fit, at the same size as the other days.
+                text: !card.day ? "" : (card.day.label === "Aujourd'hui" && fullLabel.advanceWidth > width) ? "Auj."
+                    : card.day.label
                 color: card.st.text
                 font.family: card.st.family
                 font.weight: Font.DemiBold
                 font.pixelSize: card.st.fpx(20, 15)
                 elide: Text.ElideRight
+                TextMetrics { id: fullLabel; text: card.day ? card.day.label : ""; font: dayLabel.font }
             }
             Text {
                 text: card.day && card.day.key ? String(Number(card.day.key.substr(8, 2))) : ""
@@ -67,6 +79,35 @@ Item {
                 font.family: card.st.family
                 font.pixelSize: card.st.fpx(16, 13)
                 Layout.rightMargin: card.st.px(2)
+            }
+        }
+
+        // UV and wind chill chips. The wind chill label drops to "WC -21" only when the long one doesn't fit
+        // beside the UV chip.
+        Item {
+            id: chips
+            visible: card.chipRow
+            Layout.fillWidth: true
+            Layout.preferredHeight: card.chipRow ? card.st.px(20) : 0
+            Layout.topMargin: card.st.px(2)
+
+            readonly property real pad: card.st.px(12)
+            readonly property real gap: card.st.px(4)
+            readonly property string uvText: card.uvIndex !== null ? I18n.uvLabel(card.st.lang, card.uvIndex) : ""
+            readonly property string wcLong: card.chillValue !== null ? I18n.windChillLabel(card.st.lang, card.chillValue) : ""
+            readonly property string wcShort: card.chillValue !== null ? I18n.windChillLabel(card.st.lang, card.chillValue, true) : ""
+            readonly property real uvW: uvText !== "" ? uvMetrics.advanceWidth + pad : 0
+            readonly property string wcShown: wcLong === "" ? ""
+                : I18n.chipLabel(wcLong, wcShort, wcMetrics.advanceWidth + pad, width - (uvW > 0 ? uvW + gap : 0))
+
+            TextMetrics { id: uvMetrics; text: chips.uvText; font.family: card.st.family; font.weight: Font.Medium; font.pixelSize: card.st.fpx(13, 11) }
+            TextMetrics { id: wcMetrics; text: chips.wcLong; font.family: card.st.family; font.weight: Font.Medium; font.pixelSize: card.st.fpx(13, 11) }
+
+            Row {
+                spacing: chips.gap
+                height: parent.height
+                Chip { st: card.st; text: chips.uvText; accent: card.st.amber; pad: chips.pad }
+                Chip { st: card.st; text: chips.wcShown; accent: "#8FB4E8"; pad: chips.pad }
             }
         }
 
@@ -100,6 +141,30 @@ Item {
     }
 
     // ------------------------------------------------------------------
+    component Chip: Rectangle {
+        id: chip
+        property var st
+        property string text: ""
+        property color accent: "#E9B44C"
+        property real pad: 12
+        visible: text !== ""
+        height: parent ? parent.height - chip.st.px(2) : 0
+        width: label.advanceWidth + pad
+        radius: height / 2
+        color: chip.st.withAlpha(accent, 0.13)
+        border.width: 1
+        border.color: chip.st.withAlpha(accent, 0.30)
+        TextMetrics { id: label; text: chip.text; font.family: chip.st.family; font.weight: Font.Medium; font.pixelSize: chip.st.fpx(13, 11) }
+        Text {
+            anchors.centerIn: parent
+            text: chip.text
+            color: chip.st.text
+            font.family: chip.st.family
+            font.weight: Font.Medium
+            font.pixelSize: chip.st.fpx(13, 11)
+        }
+    }
+
     component Half: Item {
         id: half
         property var st
@@ -157,11 +222,14 @@ Item {
                     type: half.period && half.period.precipType === "snow" ? "snow" : "rain"
                     color: half.st.precipColour(half.period ? half.period.precipType : null)
                 }
+                // "Risk" (no stated chance) is quieter than a percentage.
                 Text {
+                    readonly property bool risk: !!(half.period && half.period.popRisk)
                     text: half.period ? half.period.popLabel : ""
                     color: half.st.precipColour(half.period ? half.period.precipType : null)
+                    opacity: risk ? 0.8 : 1
                     font.family: half.st.family
-                    font.weight: Font.Medium
+                    font.weight: risk ? Font.Normal : Font.Medium
                     font.pixelSize: half.st.fpx(15, 13)
                 }
             }

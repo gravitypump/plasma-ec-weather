@@ -20,4 +20,9 @@ ConfigModel {
         icon: "transform-scale"
         source: "ConfigSize.qml"
     }
+    ConfigCategory {
+        name: "Display"
+        icon: "preferences-desktop-display"
+        source: "ConfigDisplay.qml"
+    }
 }

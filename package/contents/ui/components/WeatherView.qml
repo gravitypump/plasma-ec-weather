@@ -3,6 +3,7 @@
 // be rendered standalone; main.qml feeds it from WeatherSource.
 import QtQuick
 import QtQuick.Layouts
+import "../../code/i18n.js" as I18n
 
 Item {
     id: view
@@ -17,6 +18,52 @@ Item {
     property string updateVersion: ""      // shown as a quiet "Update available" in the footer
     signal refreshRequested()
     signal updateClicked()
+
+    // Display settings (main.qml passes the Plasmoid.configuration values)
+    property bool use24Hour: false
+    property string lang: "en"             // "en" or "fr": the card's own labels (the forecast text is already translated)
+    property int uvMode: 0                 // 0 auto (April-October), 1 on, 2 off
+    property int windChillMode: 0          // 0 auto (November-March), 1 on, 2 off
+    property bool showAqhi: false
+    property bool showNormals: false
+    property bool brightText: false
+    property bool clickOpensBrowser: true
+
+    // Wall clock for the footer ("updated 12 min ago", sun countdown) and the auto month.
+    property double nowMs: Date.now()
+    property int month: new Date().getMonth()
+    Timer {
+        interval: 30000
+        running: true
+        repeat: true
+        onTriggered: { view.nowMs = Date.now(); view.month = new Date().getMonth() }
+    }
+
+    // The five bundled IBM Plex Sans weights. They all share one family name, so one result is enough; if any
+    // fails to load, Style keeps the plain name and fontconfig substitutes the system default.
+    FontLoader { id: fontLight; source: "../../fonts/IBMPlexSans-Light.ttf" }
+    FontLoader { id: fontRegular; source: "../../fonts/IBMPlexSans-Regular.ttf" }
+    FontLoader { id: fontMedium; source: "../../fonts/IBMPlexSans-Medium.ttf" }
+    FontLoader { id: fontSemiBold; source: "../../fonts/IBMPlexSans-SemiBold.ttf" }
+    FontLoader { id: fontBold; source: "../../fonts/IBMPlexSans-Bold.ttf" }
+    readonly property bool fontsReady: fontLight.status === FontLoader.Ready && fontRegular.status === FontLoader.Ready
+        && fontMedium.status === FontLoader.Ready && fontSemiBold.status === FontLoader.Ready
+        && fontBold.status === FontLoader.Ready
+
+    // Whether the day cards reserve a row for UV / wind chill chips: only when some day has one to show.
+    readonly property bool uvOn: I18n.uvShown(uvMode, month)
+    readonly property bool windChillOn: I18n.windChillShown(windChillMode, month)
+    readonly property bool anyChips: {
+        for (var i = 0; i < Math.min(5, days.length); i++) {
+            var d = days[i]
+            if (uvOn && d.uv && style.isNum(d.uv.index)) return true
+            if (windChillOn && d.windChill && style.isNum(d.windChill.value)) return true
+        }
+        return false
+    }
+
+    // Small cards drop the hourly strip and give the room to the day cards.
+    readonly property bool compact: style.s <= 0.7
 
     readonly property var alerts: wx && wx.alerts ? wx.alerts : []
     readonly property var days: wx && wx.days ? wx.days : []
@@ -36,6 +83,10 @@ Item {
         id: style
         // The Size setting (0.5x to 1.5x) sets the card's size, and everything scales with it.
         s: Math.max(0.5, Math.min(1.5, Math.min(view.width / 700, view.height / 560)))
+        lang: view.lang === "fr" ? "fr" : "en"
+        use24Hour: view.use24Hour
+        brightText: view.brightText
+        loadedFamily: view.fontsReady ? fontRegular.name : ""
     }
 
     GlassCard {
@@ -44,10 +95,12 @@ Item {
         glow: view.wx && view.wx.current && !view.wx.current.isNight ? "#7A6A48" : "#2F4C8C"
     }
 
-    // Clicking any empty part of the card opens the EC forecast page.
+    // Clicking any empty part of the card opens the EC forecast page (unless turned off in the Display settings;
+    // day cards, alerts and the footer keep working either way).
     MouseArea {
         anchors.fill: parent
-        cursorShape: view.wx ? Qt.PointingHandCursor : Qt.ArrowCursor
+        enabled: view.clickOpensBrowser
+        cursorShape: view.wx && view.clickOpensBrowser ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: if (view.wx) view.openForecast()
     }
 
@@ -87,12 +140,15 @@ Item {
             Layout.preferredHeight: implicitHeight
             st: style
             current: view.wx ? view.wx.current : null
+            normals: view.showNormals && view.wx && view.wx.normals ? view.wx.normals : null
+            aqhi: view.showAqhi && view.wx && view.wx.aqhi ? view.wx.aqhi : null
             place: view.wx && view.wx.regionName ? view.wx.regionName : ""
         }
 
         HourlyStrip {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            visible: !view.compact
             Layout.minimumHeight: style.px(96)
             Layout.preferredHeight: style.px(120)
             st: style
@@ -101,8 +157,9 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: style.px(188)
-            Layout.minimumHeight: style.px(160)
+            Layout.preferredHeight: style.px(188) + (view.anyChips ? style.px(20) : 0)
+            Layout.minimumHeight: style.px(160) + (view.anyChips ? style.px(20) : 0)
+            Layout.fillHeight: view.compact
             spacing: style.px(10)
 
             Repeater {
@@ -114,6 +171,9 @@ Item {
                     Layout.preferredWidth: 100
                     st: style
                     day: view.days[index]
+                    showUv: view.uvOn
+                    showWindChill: view.windChillOn
+                    chipRow: view.anyChips
                     onActivated: dayDetail.show(index)
                 }
             }
@@ -128,6 +188,7 @@ Item {
             stale: view.stale
             error: view.wxError
             updateVersion: view.updateVersion
+            nowMs: view.nowMs
             onRefreshRequested: view.refreshRequested()
             onUpdateClicked: view.updateClicked()
         }
@@ -138,8 +199,11 @@ Item {
         anchors.fill: parent
         st: style
         days: view.days
+        showUv: view.uvOn
+        showWindChill: view.windChillOn
         forecastUrl: view.forecastUrl
         z: 10
+        onPoked: idle.restart()
     }
 
     AlertOverlay {
@@ -149,6 +213,19 @@ Item {
         alerts: view.alerts
         alertsUrl: view.alertsUrl
         z: 11
+        onPoked: idle.restart()
+    }
+
+    // Sheets close by themselves after a minute without mouse movement over the card, so a TV or desk
+    // display doesn't stay stuck on a sheet. Only runs while a sheet is open.
+    Timer {
+        id: idle
+        interval: 60000
+        running: dayDetail.open || alertSheet.open
+        onTriggered: view.closeSheets()
+    }
+    HoverHandler {
+        onPointChanged: if (idle.running) idle.restart()
     }
 
     // Close sheets if the data disappears underneath them.

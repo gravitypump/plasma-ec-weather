@@ -59,6 +59,34 @@ function periodLines(m) {
     if (Array.isArray(city.properties && city.properties.warnings) && city.properties.warnings.length)
         console.log("  NOTE city page warnings present (shape unverified!):", JSON.stringify(city.properties.warnings).slice(0, 600));
 
+    // 1b. French display of the same page, and the AQHI queries the widget makes (bbox, latest=true; then the
+    // nearest station's newest forecast run)
+    console.log("\n=== Toronto in French + AQHI");
+    const mf = E.buildModel(city, alerts, Date.now(), LINKS, { lang: "fr" });
+    check("on-143 fr", mf, { expectHourly: 24 });
+    console.log(`  ${mf.current.condition} | ${mf.days.map(d => d.label).join(" ")} | normals ${JSON.stringify(mf.normals)}`);
+    const a2 = E.parseAlerts(alerts || { features: [] }, Date.now(), "fr");
+    a2.slice(0, 3).forEach(a => console.log(`  alert fr: ${a.title} | impact ${a.impact} | confidence ${a.confidence}`));
+    try {
+        const TOR = { lat: 43.65, lon: -79.38 }, d = 0.35;
+        const bbox = [TOR.lon - d, TOR.lat - d, TOR.lon + d, TOR.lat + d].map(n => n.toFixed(3)).join(",");
+        const obs = await getJson(`${BASE}/aqhi-observations-realtime/items?f=json&latest=true&sortby=-observation_datetime&limit=60&bbox=${bbox}`);
+        save("aqhi-toronto.json", obs);
+        console.log(`  AQHI obs: ${obs.features.length} rows (latest=true keeps it to one per station)`);
+        if (obs.features.length > 30) { failures++; console.log("  AQHI FAIL: the latest=true query returned too many rows"); }
+        const id = E.aqhiStationId(obs, TOR.lat, TOR.lon, Date.now());
+        let fc = null;
+        if (id) {
+            fc = await getJson(`${BASE}/aqhi-forecasts-realtime/items?f=json&sortby=-publication_datetime,forecast_datetime&limit=40&location_id=${id}`);
+            save("aqhi-forecast-toronto.json", fc);
+        }
+        const aq = E.parseAqhi(obs, fc, TOR.lat, TOR.lon, "fr", Date.now());
+        console.log("  AQHI:", JSON.stringify(aq), "station", id);
+        const mq = E.buildModel(city, alerts, Date.now(), LINKS, { lang: "fr", aqhi: aq });
+        check("on-143 fr + aqhi", mq);
+        if (!aq) { failures++; console.log("  AQHI FAIL: no reading for Toronto"); }
+    } catch (e) { failures++; console.log("  AQHI FAIL: " + e.message); }
+
     // 2. other city pages
     const others = process.argv.slice(2).filter(a => /^[a-z]{2}-\d+$/.test(a));
     const ids = others.length ? others : ["on-118", "ab-52", "nu-21", "bc-74", "qc-147", "nl-24", "yt-16"];
@@ -72,6 +100,10 @@ function periodLines(m) {
         check(id, mm);
         console.log(lib.summarize(mm));
         console.log(periodLines(mm));
+        const mmf = E.buildModel(c, null, Date.now(), LINKS, { lang: "fr" });
+        check(id + " fr", mmf);
+        const withUv = mm.periods.filter(p => p.uv).length, withWc = mm.periods.filter(p => p.windChill).length;
+        console.log(`  uv on ${withUv} periods, wind chill on ${withWc}, risk wording on ${mm.periods.filter(p => p.popRisk).length}`);
         const w = c.properties && c.properties.warnings;
         if (w && (!Array.isArray(w) || w.length)) console.log("  city page warnings raw:", JSON.stringify(w).slice(0, 800));
     }
@@ -86,7 +118,7 @@ function periodLines(m) {
     al.forEach(a => { kinds[a.kind] = (kinds[a.kind] || 0) + 1; });
     console.log(`  ${feats} features -> ${al.length} alerts after dedupe/expiry`, JSON.stringify(kinds));
     const errs = [];
-    al.forEach((a, i) => lib.validateModel({ updated: null, stationName: "", regionName: "", current: m.current, days: [], periods: [], hourly: [], alerts: [a], links: LINKS })
+    al.forEach((a, i) => lib.validateModel({ lang: "en", normals: null, aqhi: null, updated: null, stationName: "", regionName: "", current: m.current, days: [], periods: [], hourly: [], alerts: [a], links: LINKS })
         .forEach(e => errs.push(i + ": " + e)));
     if (errs.length) { failures++; console.log("  ALERT SHAPE FAIL\n  " + errs.slice(0, 10).join("\n  ")); }
     const colours = {}; (nat.features || []).forEach(f => { const c = f.properties && f.properties.risk_colour_en; colours[c] = (colours[c] || 0) + 1; });

@@ -1,6 +1,7 @@
 // Shared palette, type scale and formatting helpers. One instance lives in
 // main.qml and is passed to every component as `st`.
 import QtQuick
+import "../../code/i18n.js" as I18n
 
 QtObject {
     id: st
@@ -8,14 +9,23 @@ QtObject {
     // Layout scale: 1.0 at the 700x560 design size.
     property real s: 1
 
-    // Designed with IBM Plex Sans (not bundled: install fonts-ibm-plex or similar). Without it, fontconfig
-    // substitutes the default sans font and the layout still fits.
-    readonly property string family: "IBM Plex Sans"
+    // Display settings, set by WeatherView.
+    property string lang: "en"
+    property bool use24Hour: false
+    property bool brightText: false
+
+    // IBM Plex Sans ships inside the package (contents/fonts) and WeatherView loads it with FontLoader, which
+    // sets loadedFamily. If loading fails the name below is still used and fontconfig substitutes the default
+    // sans font, so the layout still fits.
+    property string loadedFamily: ""
+    readonly property string family: loadedFamily !== "" ? loadedFamily : "IBM Plex Sans"
 
     // HDR friendly: nothing pure white, no large bright fills.
+    // "Brighter small text" (for TVs) lifts the two quieter greys and the footer grey.
     readonly property color text: "#EDEFF2"
-    readonly property color text2: "#9AA4B2"
-    readonly property color text3: "#6E7887"
+    readonly property color text2: brightText ? "#C6CDD8" : "#9AA4B2"
+    readonly property color text3: brightText ? "#A3ACBA" : "#6E7887"
+    readonly property color footerText: brightText ? "#B4BCC8" : Qt.rgba(0.53, 0.57, 0.63, 1)
     readonly property color hairline: Qt.rgba(1, 1, 1, 0.08)
     readonly property color rain: "#62AEFF"
     readonly property color snow: "#BDEBFF"
@@ -48,58 +58,36 @@ QtObject {
         return isNaN(d.getTime()) ? null : d
     }
 
-    // "7:44 AM"
-    function time(iso) {
-        var d = (iso instanceof Date) ? iso : toDate(iso)
-        if (!d) return ""
-        var h = d.getHours(), m = d.getMinutes()
-        var ap = h < 12 ? "AM" : "PM"
-        h = h % 12; if (h === 0) h = 12
-        return h + ":" + (m < 10 ? "0" : "") + m + " " + ap
-    }
+    // Strings and formats come from code/i18n.js so English and French stay in one place.
+    function tr(key, a, b) { return I18n.tr(lang, key, a, b) }
 
-    // "9 PM"
-    function hour(iso) {
-        var d = toDate(iso)
-        if (!d) return ""
-        var h = d.getHours()
-        var ap = h < 12 ? "AM" : "PM"
-        h = h % 12; if (h === 0) h = 12
-        return h + " " + ap
-    }
+    // "7:44 AM" or 24 h "07:44" (French "7 h 44")
+    function time(iso) { return I18n.time(lang, use24Hour, iso) }
 
-    readonly property var dayNames: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-    readonly property var longDayNames: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    readonly property var monthNames: ["January", "February", "March", "April", "May", "June", "July",
-                                    "August", "September", "October", "November", "December"]
+    // "9 PM" or "21:00"
+    function hour(iso) { return I18n.hour(lang, use24Hour, iso) }
 
-    function weekday(iso) {
-        var d = toDate(iso)
-        return d ? dayNames[d.getDay()] : ""
-    }
+    function weekday(iso) { return I18n.weekday(lang, iso) }
 
     // "Mon 6:02 AM", or just "6:02 AM" when it is today
-    function dayTime(iso) {
-        var d = toDate(iso)
-        if (!d) return ""
-        var now = new Date()
-        if (d.toDateString() === now.toDateString()) return time(d)
-        return dayNames[d.getDay()] + " " + time(d)
-    }
+    function dayTime(iso) { return I18n.dayTime(lang, use24Hour, iso) }
 
     // "2026-12-14" -> "Monday, December 14"
-    function longDate(key) {
-        if (!key || key.length < 10) return ""
-        var d = new Date(Number(key.substr(0, 4)), Number(key.substr(5, 2)) - 1, Number(key.substr(8, 2)))
-        if (isNaN(d.getTime())) return ""
-        return longDayNames[d.getDay()] + ", " + monthNames[d.getMonth()] + " " + d.getDate()
-    }
+    function longDate(key) { return I18n.longDate(lang, key) }
+    function weekdayLong(key) { return I18n.weekdayLong(lang, key) }
+    function monthDay(key) { return I18n.monthDay(lang, key) }
 
     function alertColour(c) {
         if (c === "red") return "#F0605D"
         if (c === "orange") return "#F2954A"
         if (c === "yellow") return "#EDCB4C"
         return "#A4AEBB"
+    }
+
+    // Dot colour for the AQHI line: Health Canada's low / moderate / high / very high bands.
+    function aqhiColour(v) {
+        var c = I18n.aqhiCategory(v)
+        return c === "low" ? "#7FC48A" : c === "moderate" ? "#E9B44C" : c === "high" ? "#F2954A" : c === "very high" ? "#F0605D" : "transparent"
     }
 
     function precipColour(type) {
@@ -120,10 +108,5 @@ QtObject {
         return ""
     }
 
-    function wind(kmh, dir, gust) {
-        if (!isNum(kmh)) return "–"
-        if (Math.round(kmh) === 0) return "Calm"
-        var d = (dir && dir !== "VR") ? dir + " " : ""
-        return d + Math.round(kmh) + " km/h"
-    }
+    function wind(kmh, dir, gust) { return I18n.wind(lang, kmh, dir) }
 }

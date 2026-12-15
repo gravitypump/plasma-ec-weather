@@ -13,6 +13,22 @@
     <entry name="refreshMinutes" type="Int"><default>15</default></entry>
     <!-- Card size as a multiple of the 700x560 design size: 0.5 to 1.5 in steps of 0.1. Text and layout scale with it. -->
     <entry name="widgetScale" type="Double"><default>1.0</default><min>0.5</min><max>1.5</max></entry>
+    <!-- Display page. Time format: false = 12-hour (4:41 PM), true = 24-hour (16:41). -->
+    <entry name="use24Hour" type="Bool"><default>false</default></entry>
+    <!-- Language of the card, forecast and alerts: "en" or "fr". The settings pages stay English. -->
+    <entry name="language" type="String"><default>en</default></entry>
+    <!-- UV index on the day cards: 0 = Auto (April to October), 1 = On, 2 = Off. -->
+    <entry name="uvMode" type="Int"><default>0</default></entry>
+    <!-- Wind chill on the day cards: 0 = Auto (November to March), 1 = On, 2 = Off. -->
+    <entry name="windChillMode" type="Int"><default>0</default></entry>
+    <!-- Air quality (AQHI) in current conditions. On adds one request per refresh. -->
+    <entry name="showAqhi" type="Bool"><default>false</default></entry>
+    <!-- Normal high/low for the date, as one quiet line in current conditions. -->
+    <entry name="showNormals" type="Bool"><default>false</default></entry>
+    <!-- Lighter secondary and tertiary text, for TVs and bright rooms. -->
+    <entry name="brightText" type="Bool"><default>false</default></entry>
+    <!-- Whether a click on empty card space opens weather.gc.ca (day cards, alerts and the footer always work). -->
+    <entry name="clickOpensBrowser" type="Bool"><default>true</default></entry>
     <!-- Test mode: 0 = live, 1 = stub model (fixtures/sample-model.json), 2 = raw fixtures run through the real parser (with sample alerts). -->
     <entry name="fixtureMode" type="Int"><default>0</default></entry>
     <!-- Update check against GitHub releases (About & Updates page). -->

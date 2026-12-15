@@ -1,4 +1,4 @@
-// EC Weather: Environment Canada forecast as a dark glass desktop card, sized to
+// GP Weather: Environment Canada forecast as a dark glass desktop card, sized to
 // read from across a room. Data comes from WeatherSource (see DESIGN.md);
 // the card itself is components/WeatherView.qml.
 import QtQuick
@@ -143,7 +143,7 @@ PlasmoidItem {
         }
     }
 
-    toolTipMainText: wx && wx.regionName ? wx.regionName + " weather" : "EC Weather"
+    toolTipMainText: wx && wx.regionName ? wx.regionName + " weather" : "GP Weather"
     toolTipSubText: wx && wx.current && wx.current.tempC !== null
         ? Math.round(wx.current.tempC) + "\u00B0 " + (wx.current.condition || "") : ""
 
@@ -175,6 +175,14 @@ PlasmoidItem {
         fallbackForecastUrl: Plasmoid.configuration.forecastPageUrl
         fallbackAlertsUrl: Plasmoid.configuration.alertsPageUrl
         updateVersion: root.updateVersion
+        use24Hour: Plasmoid.configuration.use24Hour
+        lang: Plasmoid.configuration.language
+        uvMode: Plasmoid.configuration.uvMode
+        windChillMode: Plasmoid.configuration.windChillMode
+        showAqhi: Plasmoid.configuration.showAqhi
+        showNormals: Plasmoid.configuration.showNormals
+        brightText: Plasmoid.configuration.brightText
+        clickOpensBrowser: Plasmoid.configuration.clickOpensBrowser
         onRefreshRequested: source.refresh()
         onUpdateClicked: root.openAbout()
     }

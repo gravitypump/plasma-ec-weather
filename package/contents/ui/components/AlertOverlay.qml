@@ -2,6 +2,7 @@
 // Environment Canada warnings page.
 import QtQuick
 import QtQuick.Layouts
+import "../../code/i18n.js" as I18n
 
 Overlay {
     id: ao
@@ -10,7 +11,7 @@ Overlay {
 
     readonly property var first: alerts && alerts.length ? alerts[0] : null
     accent: st.alertColour(first ? first.colour : "grey")
-    title: alerts && alerts.length > 1 ? alerts.length + " weather alerts" : (first ? first.title : "Weather alert")
+    title: alerts && alerts.length > 1 ? st.tr("alertCount", alerts.length) : (first ? first.title : st.tr("weatherAlert"))
     // The area when every alert shares it; otherwise each entry shows its own.
     subtitle: {
         if (!first || !first.area) return ""
@@ -32,6 +33,7 @@ Overlay {
         contentHeight: list.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        onContentYChanged: ao.poked()
 
         ColumnLayout {
             id: list
@@ -76,14 +78,30 @@ Overlay {
                             Layout.fillWidth: true
                             text: {
                                 var parts = []
-                                if (entry.a.issued) parts.push("Issued " + ao.st.dayTime(entry.a.issued))
-                                if (entry.a.eventEnd) parts.push("until " + ao.st.dayTime(entry.a.eventEnd))
+                                if (entry.a.issued) parts.push(ao.st.tr("issued", ao.st.dayTime(entry.a.issued)))
+                                if (entry.a.eventEnd) parts.push(ao.st.tr("until", ao.st.dayTime(entry.a.eventEnd)))
                                 if (ao.alerts.length > 1 && entry.a.area && entry.a.area !== ao.subtitle) parts.push(entry.a.area)
                                 return parts.join("  ·  ")
                             }
                             color: entry.c
                             font.family: ao.st.family
                             font.weight: Font.Medium
+                            font.pixelSize: ao.st.fpx(15, 14)
+                            wrapMode: Text.WordWrap
+                        }
+                        // EC's impact and likelihood, when the alert carries them. The values are EC's own words
+                        // in the chosen language ("moderate", "likely"), so only the labels are ours.
+                        Text {
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            text: {
+                                var parts = []
+                                if (entry.a.impact) parts.push(I18n.labelled(ao.st.lang, ao.st.tr("impact"), entry.a.impact))
+                                if (entry.a.confidence) parts.push(I18n.labelled(ao.st.lang, ao.st.tr("likelihood"), entry.a.confidence))
+                                return parts.join("  ·  ")
+                            }
+                            color: ao.st.text2
+                            font.family: ao.st.family
                             font.pixelSize: ao.st.fpx(15, 14)
                             wrapMode: Text.WordWrap
                         }
@@ -111,7 +129,7 @@ Overlay {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         accent: ao.accent
-        text: "Open on weather.gc.ca"
+        text: ao.st.tr("openAlerts")
         url: ao.alertsUrl
     }
 }

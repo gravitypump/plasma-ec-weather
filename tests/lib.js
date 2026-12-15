@@ -64,7 +64,9 @@ const T = {
 const PERIOD_SPEC = {
     name: T.str, isNight: T.bool, summary: T.str, text: T.str, iconName: T.icon,
     tempC: T.numOrNull, tempKind: T.oneOf(["high", "low"]),
-    pop: T.num, popLabel: T.str, popInferred: T.bool,
+    pop: T.num, popLabel: T.str, popInferred: T.bool, popRisk: T.bool,
+    uv: v => v === null || (typeof v === "object" && T.numOrNull(v.index) && T.str(v.category)),
+    windChill: v => v === null || (typeof v === "object" && T.numOrNull(v.value) && T.str(v.text)),
     precipType: T.oneOf(["rain", "snow", "mix", null]),
     rainMm: T.numOrNull, snowCm: T.numOrNull, amountText: T.str,
     windKmh: T.numOrNull, gustKmh: T.numOrNull, windDir: T.str,
@@ -83,14 +85,22 @@ const CURRENT_SPEC = {
 
 const DAY_SPEC = {
     key: v => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v),
-    label: T.str, shortLabel: T.oneOf(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]),
+    label: T.str, shortLabel: T.oneOf(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat",
+        "dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."]),
     highC: T.numOrNull, lowC: T.numOrNull,
-    pop: T.num, popLabel: T.str,
+    pop: T.num, popLabel: T.str, popRisk: T.bool,
+    uv: v => v === null || (typeof v === "object" && T.numOrNull(v.index) && T.str(v.category)),
+    windChill: v => v === null || (typeof v === "object" && T.numOrNull(v.value) && T.str(v.text)),
     precipType: T.oneOf(["rain", "snow", "mix", null]),
     rainMm: T.numOrNull, snowCm: T.numOrNull, amountText: T.str,
     iconName: T.icon,
     day: v => v === null || typeof v === "object",
     night: v => v === null || typeof v === "object",
+};
+
+const AQHI_SPEC = {
+    value: T.num, category: T.oneOf(["low", "moderate", "high", "very high"]), location: T.str,
+    observed: T.iso, forecastMax: T.numOrNull,
 };
 
 const HOUR_SPEC = {
@@ -102,7 +112,7 @@ const ALERT_SPEC = {
     kind: T.oneOf(["warning", "watch", "advisory", "statement"]),
     title: T.str, shortTitle: T.str,
     colour: T.oneOf(["red", "orange", "yellow", "grey"]),
-    area: T.str, text: T.str,
+    area: T.str, text: T.str, impact: T.str, confidence: T.str,
     issued: T.isoOrNull, expires: T.isoOrNull, eventEnd: T.isoOrNull, status: T.str,
 };
 
@@ -121,7 +131,10 @@ function validateModel(m, opts) {
     const errs = [];
     if (!m || typeof m !== "object") return ["model is not an object"];
     checkObj(m, {
+        lang: T.oneOf(["en", "fr"]),
         updated: T.isoOrNull, stationName: T.str, regionName: T.str,
+        normals: v => v === null || (typeof v === "object" && T.numOrNull(v.highC) && T.numOrNull(v.lowC)),
+        aqhi: v => v === null || (typeof v === "object" && Object.keys(AQHI_SPEC).every(k => k in v && AQHI_SPEC[k](v[k]))),
         current: v => typeof v === "object" && v !== null,
         days: Array.isArray, periods: Array.isArray, hourly: Array.isArray, alerts: Array.isArray,
         links: v => v && T.str(v.forecast) && T.str(v.alerts),
@@ -140,7 +153,7 @@ function validateModel(m, opts) {
         if (!d.day && !d.night) errs.push("days[" + i + "]: no periods");
         if (d.day && m.periods.indexOf(d.day) < 0) errs.push("days[" + i + "].day is not the same object as in periods");
         if (d.night && m.periods.indexOf(d.night) < 0) errs.push("days[" + i + "].night is not the same object as in periods");
-        if (i === 0 && d.label !== "Today") errs.push("days[0].label should be Today");
+        if (i === 0 && d.label !== "Today" && d.label !== "Aujourd'hui") errs.push("days[0].label should be Today");
         if (i > 0 && d.label !== d.shortLabel) errs.push("days[" + i + "].label should equal shortLabel");
         if (i > 0 && m.days[i - 1].key >= d.key) errs.push("days not strictly increasing at " + i);
     });
@@ -172,6 +185,8 @@ function summarize(m) {
     }
     const h = m.hourly;
     if (h.length) out.push(`  hourly: ${h.length} h, ${h[0].time} ${h[0].tempC}° ${h[0].pop}% .. ${h[h.length - 1].time} ${h[h.length - 1].tempC}° ${h[h.length - 1].pop}%`);
+    if (m.normals) out.push(`  normals: high ${m.normals.highC} low ${m.normals.lowC}`);
+    if (m.aqhi) out.push(`  aqhi: ${m.aqhi.value} ${m.aqhi.category} at ${m.aqhi.location}, forecast max ${m.aqhi.forecastMax}`);
     if (!m.alerts.length) out.push("  alerts: none");
     for (const a of m.alerts) out.push(`  ALERT ${a.kind}/${a.colour}: ${a.title} (${a.area}) issued ${a.issued} expires ${a.expires}`);
     return out.join("\n");

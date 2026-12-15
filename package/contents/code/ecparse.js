@@ -5,12 +5,18 @@
 // Nothing in here may throw on odd input: every section degrades to null / "" / [].
 //
 // Public functions:
-//   buildModel(citypageJson, alertsJson|null, nowMs, links) -> model (alertsJson null = use city page warnings)
-//   parseCityPage(citypageJson, nowMs)                       -> model without alerts/links
-//   parseAlerts(alertsJson, nowMs)                           -> alerts[]
-//   parseCityPageWarnings(citypageJson, nowMs)               -> alerts[] (fallback, shape unverified)
-//   parsePeriod(forecastJson)                                -> Period
-//   parsePop(text)        -> {pop, popLabel, popInferred}
+//   buildModel(citypageJson, alertsJson|null, nowMs, links, opts) -> model (alertsJson null = use city page warnings;
+//                                      opts: {lang: "en"|"fr", aqhi: parseAqhi() result or null})
+//   parseCityPage(citypageJson, nowMs, lang)                 -> model without alerts/links
+//   parseAlerts(alertsJson, nowMs, lang)                     -> alerts[]
+//   parseCityPageWarnings(citypageJson, nowMs, lang)         -> alerts[] (fallback, shape unverified)
+//   parseAqhi(obsJson, fcJson|null, lat, lon, lang, nowMs)   -> {value, category, location, observed, forecastMax}|null
+//   aqhiStationId(obsJson, lat, lon, nowMs)                  -> location_id of the station parseAqhi would use ("" if none)
+//   parsePeriod(forecastJson, lang)                          -> Period
+//   parsePop(text, lang)  -> {pop, popLabel, popInferred, popRisk}
+//
+// Language: EC gives every text as {en, fr}. We always PARSE the English text (POP, amounts, kinds) and only
+// DISPLAY the chosen language, so the rules never need a French twin.
 //   parseAmounts(text)    -> {rain:{lo,hi,upTo}|null, snow:{...}|null}
 //   precipTypeFromText(text, extraTypeWords[]) -> "rain"|"snow"|"mix"|null
 //   formatRange(r, unit)  -> "10–20 mm" / "5 cm" / "up to 5 cm"
@@ -46,6 +52,15 @@ function txt(x) {
     var v = leaf(x);
     if (v === null || v === undefined || typeof v === "object") return "";
     return String(v);
+}
+
+// Display text in `lang` ("fr" or anything else = English); falls back to English when the French is missing.
+function L(x, lang) {
+    if (lang === "fr" && x !== null && typeof x === "object" && !Array.isArray(x) && x.fr !== undefined) {
+        var s = txt({ en: x.fr });
+        if (s) return s;
+    }
+    return txt(x);
 }
 
 function num(x) {
@@ -92,6 +107,7 @@ function localDateKey(d) {
 
 var WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 var WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+var WEEKDAYS_SHORT_FR = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 
 // ---------------------------------------------------------------- icons
 
@@ -219,8 +235,10 @@ function isTemperatureOrWindSentence(s) {
 }
 
 // EC convention: "NN percent chance" gives the POP; precipitation stated with no qualifier means >= 70%.
-function parsePop(text) {
-    var res = { pop: 0, popLabel: "", popInferred: false };
+// Hedged wording with no number at all ("Risk of freezing drizzle") is neither: it gets the label "Risk"
+// (French "Risque"), popRisk true and pop 30 so it still sorts above dry periods but below a stated 40%+.
+function parsePop(text, lang) {
+    var res = { pop: 0, popLabel: "", popInferred: false, popRisk: false };
     try {
         var t = String(text || "");
         var explicit = -1, certain = false, hedged = false, m;
@@ -242,9 +260,9 @@ function parsePop(text) {
             rest = rest.replace(HEDGE_PHRASE_RE, " ");
             if (PRECIP_WORDS.test(rest)) certain = true;
         }
-        // A hedged mention ("Risk of freezing drizzle") with no number anywhere still counts as precip wording.
-        if (!certain && hedged && explicit < 0) certain = true;
-        if (certain) {
+        if (!certain && hedged && explicit < 0) {
+            res.pop = 30; res.popLabel = lang === "fr" ? "Risque" : "Risk"; res.popRisk = true;
+        } else if (certain) {
             if (explicit > 70) {
                 res.pop = explicit; res.popLabel = explicit + "%";
             } else {
@@ -297,16 +315,16 @@ function parseAmounts(text) {
     return out;
 }
 
-function fmtNum(n) {
-    var r = Math.round(n * 10) / 10;
-    return String(r);
+function fmtNum(n, lang) {
+    var r = String(Math.round(n * 10) / 10);
+    return lang === "fr" ? r.replace(".", ",") : r;
 }
 
-function formatRange(r, unit) {
+function formatRange(r, unit, lang) {
     if (!r) return "";
-    if (r.upTo) return "up to " + fmtNum(r.hi) + " " + unit;
-    if (r.lo === r.hi) return fmtNum(r.lo) + " " + unit;
-    return fmtNum(r.lo) + "–" + fmtNum(r.hi) + " " + unit;
+    if (r.upTo) return (lang === "fr" ? "jusqu'à " : "up to ") + fmtNum(r.hi, lang) + " " + unit;
+    if (r.lo === r.hi) return fmtNum(r.lo, lang) + " " + unit;
+    return fmtNum(r.lo, lang) + "–" + fmtNum(r.hi, lang) + " " + unit;
 }
 
 function joinAmountText(rainText, snowText) {
@@ -361,22 +379,42 @@ function parseTempFromText(text) {
     return { tempC: v || 0, tempKind: m[1].toLowerCase() };   // "minus zero" -> 0, not -0
 }
 
-function parsePeriod(f) {
+// UV block of a forecast period: {index, category} or null (EC leaves it out in winter).
+function parseUv(uv, lang) {
+    if (!uv || typeof uv !== "object") return null;
+    var idx = num(uv.index);
+    var cat = L(uv.category, lang);
+    if (idx === null && !cat) return null;
+    return { index: idx, category: cat };
+}
+
+// Wind chill block: {value, text} or null. `calculated` is the number, textSummary the sentence.
+function parseWindChillBlock(wc, lang) {
+    if (!wc || typeof wc !== "object") return null;
+    var v = num(wc.calculated);
+    var text = L(wc.textSummary, lang);
+    if (v === null && !text) return null;
+    return { value: v, text: text };
+}
+
+function parsePeriod(f, lang) {
     var p = {
         name: "", isNight: false, summary: "", text: "", iconName: "weather-none-available",
         tempC: null, tempKind: "",
-        pop: 0, popLabel: "", popInferred: false,
+        pop: 0, popLabel: "", popInferred: false, popRisk: false,
         precipType: null, rainMm: null, snowCm: null, amountText: "",
-        windKmh: null, gustKmh: null, windDir: ""
+        windKmh: null, gustKmh: null, windDir: "",
+        uv: null, windChill: null
     };
     try {
         var tfn = txt(get(f, "period.textForecastName"));
         var val = txt(get(f, "period.value"));
-        p.name = tfn || val;
+        p.name = L(get(f, "period.textForecastName"), lang) || L(get(f, "period.value"), lang);
         p.isNight = /\b(?:night|tonight|overnight)\b/i.test(tfn + " " + val);
         p._weekday = val; // used for day anchoring, removed before output
-        p.summary = txt(get(f, "abbreviatedForecast.textSummary"));
-        p.text = txt(get(f, "textSummary"));
+        var textEn = txt(get(f, "textSummary"));   // all parsing below reads the English text
+        p.summary = L(get(f, "abbreviatedForecast.textSummary"), lang);
+        p.text = L(get(f, "textSummary"), lang);
         p.iconName = iconFor(get(f, "abbreviatedForecast.icon"), p.isNight);
 
         var temps = asArray(get(f, "temperatures.temperature"));
@@ -389,13 +427,13 @@ function parsePeriod(f) {
             }
         }
         if (p.tempC === null) {
-            var tt = parseTempFromText(p.text);
+            var tt = parseTempFromText(textEn);
             if (tt) { p.tempC = tt.tempC; p.tempKind = tt.tempKind; }
         }
         if (p.tempKind !== "high" && p.tempKind !== "low") p.tempKind = p.isNight ? "low" : "high";
 
-        var pop = parsePop(p.text || p.summary);
-        p.pop = pop.pop; p.popLabel = pop.popLabel; p.popInferred = pop.popInferred;
+        var pop = parsePop(textEn || txt(get(f, "abbreviatedForecast.textSummary")), lang);
+        p.pop = pop.pop; p.popLabel = pop.popLabel; p.popInferred = pop.popInferred; p.popRisk = pop.popRisk;
 
         var ppWords = [];
         var pps = asArray(get(f, "precipitation.precipPeriods"));
@@ -404,10 +442,10 @@ function parsePeriod(f) {
             if (w) ppWords.push(w);
         }
         if (p.pop > 0) {
-            p.precipType = precipTypeFromText(p.text || p.summary, ppWords);
+            p.precipType = precipTypeFromText(textEn || txt(get(f, "abbreviatedForecast.textSummary")), ppWords);
         }
 
-        var textAmt = parseAmounts(p.text);
+        var textAmt = parseAmounts(textEn);
         var structAmt = parseStructuredAccumulation(get(f, "precipitation"));
         p._rainRange = textAmt.rain;
         p._snowRange = textAmt.snow;
@@ -415,8 +453,8 @@ function parsePeriod(f) {
             : (textAmt.rain ? (textAmt.rain.lo + textAmt.rain.hi) / 2 : null);
         p.snowCm = structAmt.snow !== null ? structAmt.snow
             : (textAmt.snow ? (textAmt.snow.lo + textAmt.snow.hi) / 2 : null);
-        var rainText = textAmt.rain ? formatRange(textAmt.rain, "mm") : (structAmt.rain !== null ? fmtNum(structAmt.rain) + " mm" : "");
-        var snowText = textAmt.snow ? formatRange(textAmt.snow, "cm") : (structAmt.snow !== null ? fmtNum(structAmt.snow) + " cm" : "");
+        var rainText = textAmt.rain ? formatRange(textAmt.rain, "mm", lang) : (structAmt.rain !== null ? fmtNum(structAmt.rain, lang) + " mm" : "");
+        var snowText = textAmt.snow ? formatRange(textAmt.snow, "cm", lang) : (structAmt.snow !== null ? fmtNum(structAmt.snow, lang) + " cm" : "");
         p.amountText = joinAmountText(rainText, snowText);
         if (p.precipType === null && (p.rainMm !== null || p.snowCm !== null)) {
             p.precipType = p.rainMm !== null && p.snowCm !== null ? "mix" : (p.rainMm !== null ? "rain" : "snow");
@@ -424,6 +462,8 @@ function parsePeriod(f) {
 
         var wind = parseWinds(get(f, "winds"));
         p.windKmh = wind.windKmh; p.gustKmh = wind.gustKmh; p.windDir = wind.windDir;
+        p.uv = parseUv(get(f, "uv"), lang);
+        p.windChill = parseWindChillBlock(get(f, "windChill"), lang);
     } catch (e) { /* keep defaults */ }
     return p;
 }
@@ -436,7 +476,7 @@ function sameRange(a, b) {
 
 // Combine one kind (rain|snow) across the day's periods. EC often repeats the same storm total in both halves
 // ("Rainfall amount 10 to 20 mm" Monday AND Monday night): identical ranges count once.
-function combineKind(periods, valueKey, rangeKey, unit) {
+function combineKind(periods, valueKey, rangeKey, unit, lang) {
     var parts = [];
     for (var i = 0; i < periods.length; i++) {
         var p = periods[i];
@@ -458,8 +498,8 @@ function combineKind(periods, valueKey, rangeKey, unit) {
         }
     }
     var text;
-    if (anyRange) text = formatRange({ lo: lo === 0 && upTo ? hi : lo, hi: hi, upTo: upTo && lo === 0 }, unit);
-    else text = total !== null ? fmtNum(total) + " " + unit : "";
+    if (anyRange) text = formatRange({ lo: lo === 0 && upTo ? hi : lo, hi: hi, upTo: upTo && lo === 0 }, unit, lang);
+    else text = total !== null ? fmtNum(total, lang) + " " + unit : "";
     if (total !== null) total = Math.round(total * 10) / 10;
     return { total: total, text: text };
 }
@@ -476,7 +516,26 @@ function addDays(d, n) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12, 0, 0);
 }
 
-function buildDays(periods, issueIso, nowMs) {
+// The more notable of a day's two halves: highest UV index, lowest wind chill (null when neither has one).
+function notableUv(list) {
+    var best = null;
+    for (var i = 0; i < list.length; i++) {
+        var u = list[i].uv;
+        if (u && (best === null || (u.index !== null && (best.index === null || u.index > best.index)))) best = u;
+    }
+    return best;
+}
+
+function notableWindChill(list) {
+    var best = null;
+    for (var i = 0; i < list.length; i++) {
+        var w = list[i].windChill;
+        if (w && (best === null || (w.value !== null && (best.value === null || w.value < best.value)))) best = w;
+    }
+    return best;
+}
+
+function buildDays(periods, issueIso, nowMs, lang) {
     var days = [];
     if (!periods.length) return days;
     var anchorMs = timeMs(issueIso);
@@ -521,21 +580,25 @@ function buildDays(periods, issueIso, nowMs) {
             if (precipType === null) precipType = types[u];
             else if (precipType !== types[u]) precipType = "mix";
         }
-        var rain = combineKind(list, "rainMm", "_rainRange", "mm");
-        var snow = combineKind(list, "snowCm", "_snowRange", "cm");
+        var rain = combineKind(list, "rainMm", "_rainRange", "mm", lang);
+        var snow = combineKind(list, "snowCm", "_snowRange", "cm", lang);
+        var short = (lang === "fr" ? WEEKDAYS_SHORT_FR : WEEKDAYS_SHORT)[date.getDay()];
         days.push({
             key: localDateKey(date),
-            label: g === 0 ? "Today" : WEEKDAYS_SHORT[date.getDay()],
-            shortLabel: WEEKDAYS_SHORT[date.getDay()],
+            label: g === 0 ? (lang === "fr" ? "Aujourd'hui" : "Today") : short,
+            shortLabel: short,
             highC: grp.day ? grp.day.tempC : null,
             lowC: grp.night ? grp.night.tempC : null,
             pop: best && best.pop > 0 ? best.pop : 0,
             popLabel: best && best.pop > 0 ? best.popLabel : "",
+            popRisk: !!(best && best.pop > 0 && best.popRisk),
             precipType: precipType,
             rainMm: rain.total,
             snowCm: snow.total,
             amountText: joinAmountText(rain.text, snow.text),
             iconName: grp.day ? grp.day.iconName : (grp.night ? grp.night.iconName : "weather-none-available"),
+            uv: notableUv(list),
+            windChill: notableWindChill(list),
             day: grp.day,
             night: grp.night
         });
@@ -553,7 +616,7 @@ function normTrend(s) {
     return "";
 }
 
-function parseCurrent(cc, riseSet) {
+function parseCurrent(cc, riseSet, lang) {
     var c = {
         tempC: null, condition: "", iconName: "weather-none-available",
         feelsLikeC: null, feelsLikeKind: null,
@@ -568,7 +631,7 @@ function parseCurrent(cc, riseSet) {
     if (!cc || typeof cc !== "object") return c;
     try {
         c.tempC = num(cc.temperature);
-        c.condition = txt(cc.condition);
+        c.condition = L(cc.condition, lang);
         c.humidity = num(cc.relativeHumidity);
         c.dewpointC = num(cc.dewpoint);
         c.windKmh = num(get(cc, "wind.speed"));
@@ -596,7 +659,7 @@ function parseCurrent(cc, riseSet) {
     return c;
 }
 
-function parseHourly(hfg, sunrise, sunset) {
+function parseHourly(hfg, sunrise, sunset, lang) {
     var out = [];
     var list = asArray(get(hfg, "hourlyForecasts"));
     for (var i = 0; i < list.length; i++) {
@@ -610,7 +673,7 @@ function parseHourly(hfg, sunrise, sunset) {
             out.push({
                 time: time,
                 tempC: num(get(h, "temperature")),
-                condition: txt(get(h, "condition")),
+                condition: L(get(h, "condition"), lang),
                 iconName: iconFor(get(h, "iconCode"), night === true),
                 pop: pop === null ? 0 : pop,
                 windKmh: num(get(h, "wind.speed")),
@@ -669,7 +732,7 @@ function coveredByNewer(a, list) {
     var t = timeMs(a.issued);
     for (var i = 0; i < list.length; i++) {
         var b = list[i];
-        if (b === a || b.title.toLowerCase() !== a.title.toLowerCase() || !(timeMs(b.issued) > t)) continue;
+        if (b === a || b._nk !== a._nk || !(timeMs(b.issued) > t)) continue;
         if (!a._areas.length) return true;
         var all = true;
         for (var j = 0; j < a._areas.length; j++) {
@@ -680,7 +743,13 @@ function coveredByNewer(a, list) {
     return false;
 }
 
-function parseAlerts(alertsJson, nowMs) {
+// Display text of an alerts-API field in `lang` (fields are flat: name_en / name_fr); English when the French is empty.
+function alertField(pr, base, lang) {
+    var v = lang === "fr" ? String(pr[base + "_fr"] || "").trim() : "";
+    return v || String(pr[base + "_en"] || "").trim();
+}
+
+function parseAlerts(alertsJson, nowMs, lang) {
     var out = [];
     try {
         var feats = asArray(get(alertsJson, "features"));
@@ -695,16 +764,22 @@ function parseAlerts(alertsJson, nowMs) {
             if (!isNaN(exp) && exp <= now) continue;
             var evEnd = timeMs(pr.event_end_datetime);
             if (!isNaN(evEnd) && evEnd <= now) continue;
-            var name = String(pr.alert_name_en || pr.alert_short_name_en || "").trim();
-            if (!name) continue;
+            var nameEn = String(pr.alert_name_en || pr.alert_short_name_en || "").trim();
+            if (!nameEn) continue;
+            var name = alertField(pr, "alert_name", lang) || nameEn;
             if (name === name.toUpperCase()) name = name.toLowerCase();
-            var key = name.toLowerCase() + "|" + String(pr.publication_datetime || "");
-            var area = String(pr.feature_name_en || "").trim();
+            var shortName = alertField(pr, "alert_short_name", lang) || name;
+            // Dedupe on the English name and area so the rules don't depend on the display language.
+            var nk = nameEn.toLowerCase();
+            var key = nk + "|" + String(pr.publication_datetime || "");
+            var areaEn = String(pr.feature_name_en || "").trim();
+            var area = alertField(pr, "feature_name", lang);
             if (byKey[key]) {
                 var existing = byKey[key];
-                if (area && existing._areas.indexOf(area) < 0) {
-                    existing._areas.push(area);
-                    existing.area = existing._areas.join(", ");
+                if (areaEn && existing._areas.indexOf(areaEn) < 0) {
+                    existing._areas.push(areaEn);
+                    existing._areasDisp.push(area);
+                    existing.area = existing._areasDisp.join(", ");
                 }
                 continue;
             }
@@ -712,15 +787,19 @@ function parseAlerts(alertsJson, nowMs) {
             var a = {
                 kind: kind,
                 title: sentenceCase(name),
-                shortTitle: sentenceCase(pr.alert_short_name_en || name),
+                shortTitle: sentenceCase(shortName),
                 colour: colourFor(pr.risk_colour_en, kind),
                 area: area,
-                text: String(pr.alert_text_en || ""),
+                text: lang === "fr" && pr.alert_text_fr ? String(pr.alert_text_fr) : String(pr.alert_text_en || ""),
+                impact: alertField(pr, "impact", lang).toLowerCase(),
+                confidence: alertField(pr, "confidence", lang).toLowerCase(),
                 issued: isoNorm(pr.publication_datetime),
                 expires: isoNorm(pr.expiration_datetime),
                 eventEnd: isoNorm(pr.event_end_datetime),
                 status: status,
-                _areas: area ? [area] : []
+                _nk: nk,
+                _areas: areaEn ? [areaEn] : [],
+                _areasDisp: areaEn ? [area] : []
             };
             byKey[key] = a;
             out.push(a);
@@ -729,15 +808,17 @@ function parseAlerts(alertsJson, nowMs) {
         // keep only the newest message per alert name + area.
         var newest = {};
         for (var j = 0; j < out.length; j++) {
-            var k2 = out[j].title.toLowerCase() + "|" + out[j].area;
+            var k2 = out[j]._nk + "|" + out[j]._areas.join(",");
             if (!newest[k2] || timeMs(out[j].issued) > timeMs(newest[k2].issued)) newest[k2] = out[j];
         }
         var deduped = [];
         for (var q = 0; q < out.length; q++) {
-            var k3 = out[q].title.toLowerCase() + "|" + out[q].area;
+            var k3 = out[q]._nk + "|" + out[q]._areas.join(",");
             if (newest[k3] === out[q] && !coveredByNewer(out[q], out)) deduped.push(out[q]);
         }
-        for (var r = 0; r < deduped.length; r++) delete deduped[r]._areas;
+        for (var r = 0; r < deduped.length; r++) {
+            delete deduped[r]._areas; delete deduped[r]._areasDisp; delete deduped[r]._nk;
+        }
         out = deduped;
     } catch (e) { /* degrade */ }
     return sortAlerts(out);
@@ -756,7 +837,7 @@ function warningTitle(desc) {
     return sentenceCase(d.toLowerCase());
 }
 
-function parseCityPageWarnings(citypageJson, nowMs) {
+function parseCityPageWarnings(citypageJson, nowMs, lang) {
     var out = [];
     try {
         var p = get(citypageJson, "properties") || citypageJson;
@@ -764,7 +845,7 @@ function parseCityPageWarnings(citypageJson, nowMs) {
         var items = [];
         if (Array.isArray(w)) items = w;
         else if (w && typeof w === "object") items = asArray(w.event || w.events || w.warnings || w);
-        var region = txt(get(p, "region"));
+        var region = L(get(p, "region"), lang);
         for (var i = 0; i < items.length; i++) {
             var it = items[i];
             if (!it || typeof it !== "object") continue;
@@ -773,16 +854,23 @@ function parseCityPageWarnings(citypageJson, nowMs) {
             if (/\b(?:ended|cancelled|canceled)\b/i.test(desc)) continue;
             var kind = normKind(txt(it.type) || desc);
             var title = warningTitle(desc);
+            if (lang === "fr") {
+                // The French wording isn't parsed; show EC's own text.
+                var descFr = L(it.description, "fr") || L(it.title, "fr") || L(it.name, "fr");
+                if (descFr) title = sentenceCase(descFr.toLowerCase());
+            }
             var issued = isoNorm(leaf(it.eventIssue) || leaf(it.issued) || leaf(it.dateTime) || leaf(it.timestamp) || null);
             var expires = isoNorm(leaf(it.expiryTime) || leaf(it.expires) || null);
             if (expires && timeMs(expires) <= nowMs) continue;
             out.push({
                 kind: kind,
                 title: title,
-                shortTitle: title.replace(/\s+(?:warning|watch|advisory|statement)$/i, ""),
+                shortTitle: lang === "fr" ? title : title.replace(/\s+(?:warning|watch|advisory|statement)$/i, ""),
                 colour: colourFor(txt(it.alertColourLevel) || txt(it.colour) || txt(it.riskColour), kind),
                 area: region,
-                text: txt(it.text) || txt(it.textSummary) || "",
+                text: L(it.text, lang) || L(it.textSummary, lang) || "",
+                impact: "",
+                confidence: "",
                 issued: issued,
                 expires: expires,
                 eventEnd: null,
@@ -795,10 +883,24 @@ function parseCityPageWarnings(citypageJson, nowMs) {
 
 // ---------------------------------------------------------------- top level
 
-function parseCityPage(citypageJson, nowMs) {
+// regionalNormals.temperature[] -> {highC, lowC} or null.
+function parseNormals(rn) {
+    var temps = asArray(get(rn, "temperature"));
+    var out = { highC: null, lowC: null };
+    for (var i = 0; i < temps.length; i++) {
+        var cls = txt(get(temps[i], "class")).toLowerCase();
+        var v = num(temps[i]);
+        if (v === null) continue;
+        if (cls === "high" && out.highC === null) out.highC = v;
+        else if (cls === "low" && out.lowC === null) out.lowC = v;
+    }
+    return out.highC === null && out.lowC === null ? null : out;
+}
+
+function parseCityPage(citypageJson, nowMs, lang) {
     var m = {
-        updated: null, stationName: "", regionName: "",
-        current: parseCurrent(null, null),
+        updated: null, stationName: "", regionName: "", normals: null,
+        current: parseCurrent(null, null, lang),
         days: [], periods: [], hourly: []
     };
     var now = typeof nowMs === "number" ? nowMs : Date.now();
@@ -808,17 +910,18 @@ function parseCityPage(citypageJson, nowMs) {
     try {
         var cc = p.currentConditions;
         m.updated = isoNorm(get(cc, "timestamp")) || isoNorm(p.lastUpdated);
-        m.stationName = txt(get(cc, "station"));
-        m.regionName = txt(p.region) || txt(p.name);
+        m.stationName = L(get(cc, "station.value"), lang) || txt(get(cc, "station"));
+        m.regionName = L(p.region, lang) || L(p.name, lang);
     } catch (e1) {}
-    try { m.current = parseCurrent(p.currentConditions, p.riseSet); } catch (e2) {}
+    try { m.current = parseCurrent(p.currentConditions, p.riseSet, lang); } catch (e2) {}
+    try { m.normals = parseNormals(get(p, "forecastGroup.regionalNormals")); } catch (e5) {}
     try {
         var fc = asArray(get(p, "forecastGroup.forecasts"));
-        for (var i = 0; i < fc.length; i++) m.periods.push(parsePeriod(fc[i]));
+        for (var i = 0; i < fc.length; i++) m.periods.push(parsePeriod(fc[i], lang));
         var issue = isoNorm(get(p, "forecastGroup.timestamp")) || isoNorm(p.lastUpdated);
-        m.days = buildDays(m.periods, issue, now);
+        m.days = buildDays(m.periods, issue, now, lang);
     } catch (e3) {}
-    try { m.hourly = parseHourly(p.hourlyForecastGroup, m.current.sunrise, m.current.sunset); } catch (e4) {}
+    try { m.hourly = parseHourly(p.hourlyForecastGroup, m.current.sunrise, m.current.sunset, lang); } catch (e4) {}
     // strip internal helper fields (periods are shared with days, so this cleans both)
     for (var j = 0; j < m.periods.length; j++) {
         delete m.periods[j]._weekday;
@@ -828,23 +931,122 @@ function parseCityPage(citypageJson, nowMs) {
     return m;
 }
 
-function buildModel(citypageJson, alertsJson, nowMs, links) {
+// ---------------------------------------------------------------- air quality (AQHI)
+
+// Health Canada bands: 1-3 low, 4-6 moderate, 7-10 high, 11+ very high.
+function aqhiCategory(v) {
+    if (v <= 3) return "low";
+    if (v <= 6) return "moderate";
+    if (v <= 10) return "high";
+    return "very high";
+}
+
+function aqhiRound(x) {
+    var v = num(x);
+    return v === null ? null : Math.max(1, Math.round(v));
+}
+
+// Squared distance in degrees, longitude scaled by latitude so east-west and north-south compare fairly.
+function degDist2(lat1, lon1, lat2, lon2) {
+    var k = Math.cos(lat1 * Math.PI / 180);
+    var dy = lat1 - lat2, dx = (lon1 - lon2) * k;
+    return dx * dx + dy * dy;
+}
+
+var AQHI_MAX_OBS_AGE_MS = 6 * 3600000;   // an older reading says nothing about the air now
+var AQHI_FORECAST_HOURS = 24;
+
+// Station and reading to show: the station nearest (lat, lon) that has a fresh reading, and its newest reading.
+function pickAqhiStation(obsJson, lat, lon, now) {
+    var feats = asArray(get(obsJson, "features"));
+    var best = null;
+    for (var i = 0; i < feats.length; i++) {
+        var pr = get(feats[i], "properties");
+        var co = get(feats[i], "geometry.coordinates");
+        if (!pr || typeof pr !== "object") continue;
+        var v = num(pr.aqhi);
+        var t = timeMs(pr.observation_datetime);
+        if (v === null || isNaN(t) || t > now + 3600000 || now - t > AQHI_MAX_OBS_AGE_MS) continue;
+        var d = Array.isArray(co) && co.length >= 2 && isFinite(lat) && isFinite(lon)
+            ? degDist2(lat, lon, Number(co[1]), Number(co[0])) : 0;
+        if (best === null || d < best.d - 1e-12 || (Math.abs(d - best.d) <= 1e-12 && t > best.t)) {
+            best = { d: d, t: t, v: v, pr: pr };
+        }
+    }
+    return best;
+}
+
+// location_id of that station ("" if none): WeatherSource asks for just its forecast.
+function aqhiStationId(obsJson, lat, lon, nowMs) {
+    try {
+        var now = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
+        var b = pickAqhiStation(obsJson, lat, lon, now);
+        return b && b.pr.location_id !== undefined && b.pr.location_id !== null ? String(b.pr.location_id) : "";
+    } catch (e) { return ""; }
+}
+
+// obsJson: GeoJSON from aqhi-observations-realtime (any number of stations near the city, any number of readings).
+// fcJson: optional aqhi-forecasts-realtime rows. Picks the station nearest (lat, lon), its newest reading, and the
+// highest forecast value in the next 24 h from that station's newest forecast. null when nothing usable.
+function parseAqhi(obsJson, fcJson, lat, lon, lang, nowMs) {
+    try {
+        var now = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
+        var best = pickAqhiStation(obsJson, lat, lon, now);
+        if (best === null) return null;
+        var value = Math.max(1, Math.round(best.v));
+        var pr0 = best.pr;
+        var location = (lang === "fr" ? String(pr0.location_name_fr || "") : "") || String(pr0.location_name_en || "");
+        var res = {
+            value: value,
+            category: aqhiCategory(value),
+            location: location,
+            observed: isoNorm(pr0.observation_datetime),
+            forecastMax: null
+        };
+        // Forecast rows of the same station, newest publication only, from now to +24 h.
+        var rows = asArray(get(fcJson, "features"));
+        var pub = -1, i2;
+        for (i2 = 0; i2 < rows.length; i2++) {
+            var fp = get(rows[i2], "properties");
+            if (!fp || fp.location_id !== pr0.location_id) continue;
+            var pt = timeMs(fp.publication_datetime);
+            if (!isNaN(pt) && pt > pub) pub = pt;
+        }
+        var fmax = null;
+        for (i2 = 0; i2 < rows.length; i2++) {
+            var q = get(rows[i2], "properties");
+            if (!q || q.location_id !== pr0.location_id || timeMs(q.publication_datetime) !== pub) continue;
+            var ft = timeMs(q.forecast_datetime);
+            var fv = aqhiRound(q.aqhi);
+            if (fv === null || isNaN(ft) || ft < now - 1800000 || ft > now + AQHI_FORECAST_HOURS * 3600000) continue;
+            if (fmax === null || fv > fmax) fmax = fv;
+        }
+        res.forecastMax = fmax;
+        return res;
+    } catch (e) { return null; }
+}
+
+function buildModel(citypageJson, alertsJson, nowMs, links, opts) {
     var now = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
-    var m = parseCityPage(citypageJson, now);
+    var lang = opts && opts.lang === "fr" ? "fr" : "en";
+    var m = parseCityPage(citypageJson, now, lang);
     var alerts = [];
     try {
-        if (alertsJson !== null && alertsJson !== undefined) alerts = parseAlerts(alertsJson, now);
-        else alerts = parseCityPageWarnings(citypageJson, now);
+        if (alertsJson !== null && alertsJson !== undefined) alerts = parseAlerts(alertsJson, now, lang);
+        else alerts = parseCityPageWarnings(citypageJson, now, lang);
     } catch (e) { alerts = []; }
     return {
+        lang: lang,
         updated: m.updated,
         stationName: m.stationName,
         regionName: m.regionName,
         current: m.current,
+        normals: m.normals,
         days: m.days,
         periods: m.periods,
         hourly: m.hourly,
         alerts: alerts,
+        aqhi: opts && opts.aqhi ? opts.aqhi : null,
         links: {
             forecast: String(get(links, "forecast") || ""),
             alerts: String(get(links, "alerts") || "")

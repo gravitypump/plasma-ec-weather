@@ -1,6 +1,7 @@
 .pragma library
 // Generated from sample-model.json for QML (QML can't XHR local files). Regenerate, don't hand-edit.
 var data = {
+ "lang": "en",
  "updated": "2026-12-14T01:00:00Z",
  "stationName": "Toronto Pearson Int'l Airport",
  "regionName": "City of Toronto",
@@ -21,6 +22,10 @@ var data = {
   "sunrise": "2026-12-13T12:44:00Z",
   "sunset": "2026-12-13T21:41:00Z",
   "isNight": true
+ },
+ "normals": {
+  "highC": 2,
+  "lowC": -6
  },
  "days": [
   {
@@ -54,8 +59,14 @@ var data = {
     "amountText": "",
     "windKmh": 20,
     "gustKmh": null,
-    "windDir": "SW"
-   }
+    "windDir": "SW",
+    "popRisk": false,
+    "uv": null,
+    "windChill": null
+   },
+   "popRisk": false,
+   "uv": null,
+   "windChill": null
   },
   {
    "key": "2026-12-14",
@@ -87,7 +98,13 @@ var data = {
     "amountText": "10–20 mm",
     "windKmh": 20,
     "gustKmh": null,
-    "windDir": "NE"
+    "windDir": "NE",
+    "popRisk": false,
+    "uv": {
+     "index": 1,
+     "category": "low"
+    },
+    "windChill": null
    },
    "night": {
     "name": "Monday night",
@@ -106,8 +123,17 @@ var data = {
     "amountText": "10–20 mm",
     "windKmh": 20,
     "gustKmh": 40,
-    "windDir": "NW"
-   }
+    "windDir": "NW",
+    "popRisk": false,
+    "uv": null,
+    "windChill": null
+   },
+   "popRisk": false,
+   "uv": {
+    "index": 1,
+    "category": "low"
+   },
+   "windChill": null
   },
   {
    "key": "2026-12-15",
@@ -139,7 +165,13 @@ var data = {
     "amountText": "",
     "windKmh": 15,
     "gustKmh": null,
-    "windDir": "W"
+    "windDir": "W",
+    "popRisk": false,
+    "uv": {
+     "index": 2,
+     "category": "low"
+    },
+    "windChill": null
    },
    "night": {
     "name": "Tuesday night",
@@ -158,7 +190,22 @@ var data = {
     "amountText": "",
     "windKmh": 10,
     "gustKmh": null,
-    "windDir": "W"
+    "windDir": "W",
+    "popRisk": false,
+    "uv": null,
+    "windChill": {
+     "value": -12,
+     "text": "Wind chill near minus 12."
+    }
+   },
+   "popRisk": false,
+   "uv": {
+    "index": 2,
+    "category": "low"
+   },
+   "windChill": {
+    "value": -12,
+    "text": "Wind chill near minus 12."
    }
   },
   {
@@ -191,7 +238,13 @@ var data = {
     "amountText": "2–4 cm",
     "windKmh": 25,
     "gustKmh": 45,
-    "windDir": "N"
+    "windDir": "N",
+    "popRisk": false,
+    "uv": {
+     "index": 3,
+     "category": "moderate"
+    },
+    "windChill": null
    },
    "night": {
     "name": "Wednesday night",
@@ -210,7 +263,22 @@ var data = {
     "amountText": "",
     "windKmh": 10,
     "gustKmh": null,
-    "windDir": "N"
+    "windDir": "N",
+    "popRisk": false,
+    "uv": null,
+    "windChill": {
+     "value": -15,
+     "text": "Wind chill minus 15 overnight."
+    }
+   },
+   "popRisk": false,
+   "uv": {
+    "index": 3,
+    "category": "moderate"
+   },
+   "windChill": {
+    "value": -15,
+    "text": "Wind chill minus 15 overnight."
    }
   },
   {
@@ -243,7 +311,10 @@ var data = {
     "amountText": "",
     "windKmh": 10,
     "gustKmh": null,
-    "windDir": "E"
+    "windDir": "E",
+    "popRisk": false,
+    "uv": null,
+    "windChill": null
    },
    "night": {
     "name": "Thursday night",
@@ -262,8 +333,14 @@ var data = {
     "amountText": "",
     "windKmh": 10,
     "gustKmh": null,
-    "windDir": "E"
-   }
+    "windDir": "E",
+    "popRisk": false,
+    "uv": null,
+    "windChill": null
+   },
+   "popRisk": false,
+   "uv": null,
+   "windChill": null
   },
   {
    "key": "2026-12-18",
@@ -272,7 +349,7 @@ var data = {
    "highC": 3,
    "lowC": -3,
    "pop": 30,
-   "popLabel": "30%",
+   "popLabel": "Risk",
    "precipType": "snow",
    "rainMm": null,
    "snowCm": null,
@@ -287,7 +364,7 @@ var data = {
     "tempC": 3,
     "tempKind": "high",
     "pop": 30,
-    "popLabel": "30%",
+    "popLabel": "Risk",
     "popInferred": false,
     "precipType": "snow",
     "rainMm": null,
@@ -295,7 +372,10 @@ var data = {
     "amountText": "",
     "windKmh": 15,
     "gustKmh": null,
-    "windDir": "SW"
+    "windDir": "SW",
+    "popRisk": true,
+    "uv": null,
+    "windChill": null
    },
    "night": {
     "name": "Friday night",
@@ -314,8 +394,14 @@ var data = {
     "amountText": "",
     "windKmh": 10,
     "gustKmh": null,
-    "windDir": "SW"
-   }
+    "windDir": "SW",
+    "popRisk": false,
+    "uv": null,
+    "windChill": null
+   },
+   "popRisk": true,
+   "uv": null,
+   "windChill": null
   }
  ],
  "periods": [
@@ -336,7 +422,10 @@ var data = {
    "amountText": "",
    "windKmh": 20,
    "gustKmh": null,
-   "windDir": "SW"
+   "windDir": "SW",
+   "popRisk": false,
+   "uv": null,
+   "windChill": null
   },
   {
    "name": "Monday",
@@ -355,7 +444,13 @@ var data = {
    "amountText": "10–20 mm",
    "windKmh": 20,
    "gustKmh": null,
-   "windDir": "NE"
+   "windDir": "NE",
+   "popRisk": false,
+   "uv": {
+    "index": 1,
+    "category": "low"
+   },
+   "windChill": null
   },
   {
    "name": "Monday night",
@@ -374,7 +469,10 @@ var data = {
    "amountText": "10–20 mm",
    "windKmh": 20,
    "gustKmh": 40,
-   "windDir": "NW"
+   "windDir": "NW",
+   "popRisk": false,
+   "uv": null,
+   "windChill": null
   },
   {
    "name": "Tuesday",
@@ -393,7 +491,13 @@ var data = {
    "amountText": "",
    "windKmh": 15,
    "gustKmh": null,
-   "windDir": "W"
+   "windDir": "W",
+   "popRisk": false,
+   "uv": {
+    "index": 2,
+    "category": "low"
+   },
+   "windChill": null
   },
   {
    "name": "Tuesday night",
@@ -412,7 +516,13 @@ var data = {
    "amountText": "",
    "windKmh": 10,
    "gustKmh": null,
-   "windDir": "W"
+   "windDir": "W",
+   "popRisk": false,
+   "uv": null,
+   "windChill": {
+    "value": -12,
+    "text": "Wind chill near minus 12."
+   }
   },
   {
    "name": "Wednesday",
@@ -431,7 +541,13 @@ var data = {
    "amountText": "2–4 cm",
    "windKmh": 25,
    "gustKmh": 45,
-   "windDir": "N"
+   "windDir": "N",
+   "popRisk": false,
+   "uv": {
+    "index": 3,
+    "category": "moderate"
+   },
+   "windChill": null
   },
   {
    "name": "Wednesday night",
@@ -450,7 +566,13 @@ var data = {
    "amountText": "",
    "windKmh": 10,
    "gustKmh": null,
-   "windDir": "N"
+   "windDir": "N",
+   "popRisk": false,
+   "uv": null,
+   "windChill": {
+    "value": -15,
+    "text": "Wind chill minus 15 overnight."
+   }
   },
   {
    "name": "Thursday",
@@ -469,7 +591,10 @@ var data = {
    "amountText": "",
    "windKmh": 10,
    "gustKmh": null,
-   "windDir": "E"
+   "windDir": "E",
+   "popRisk": false,
+   "uv": null,
+   "windChill": null
   },
   {
    "name": "Thursday night",
@@ -488,7 +613,10 @@ var data = {
    "amountText": "",
    "windKmh": 10,
    "gustKmh": null,
-   "windDir": "E"
+   "windDir": "E",
+   "popRisk": false,
+   "uv": null,
+   "windChill": null
   },
   {
    "name": "Friday",
@@ -499,7 +627,7 @@ var data = {
    "tempC": 3,
    "tempKind": "high",
    "pop": 30,
-   "popLabel": "30%",
+   "popLabel": "Risk",
    "popInferred": false,
    "precipType": "snow",
    "rainMm": null,
@@ -507,7 +635,10 @@ var data = {
    "amountText": "",
    "windKmh": 15,
    "gustKmh": null,
-   "windDir": "SW"
+   "windDir": "SW",
+   "popRisk": true,
+   "uv": null,
+   "windChill": null
   },
   {
    "name": "Friday night",
@@ -526,7 +657,10 @@ var data = {
    "amountText": "",
    "windKmh": 10,
    "gustKmh": null,
-   "windDir": "SW"
+   "windDir": "SW",
+   "popRisk": false,
+   "uv": null,
+   "windChill": null
   },
   {
    "name": "Saturday",
@@ -545,7 +679,10 @@ var data = {
    "amountText": "",
    "windKmh": 10,
    "gustKmh": null,
-   "windDir": "S"
+   "windDir": "S",
+   "popRisk": false,
+   "uv": null,
+   "windChill": null
   }
  ],
  "hourly": [
@@ -801,7 +938,9 @@ var data = {
    "issued": "2026-12-13T19:02:12Z",
    "expires": "2026-12-14T11:02:12Z",
    "eventEnd": "2026-12-16T06:00:00Z",
-   "status": "new"
+   "status": "new",
+   "impact": "moderate",
+   "confidence": "high"
   },
   {
    "kind": "statement",
@@ -813,9 +952,18 @@ var data = {
    "issued": "2026-12-13T19:02:12Z",
    "expires": "2026-12-14T11:02:12Z",
    "eventEnd": null,
-   "status": "continued"
+   "status": "continued",
+   "impact": "",
+   "confidence": ""
   }
  ],
+ "aqhi": {
+  "value": 3,
+  "category": "low",
+  "location": "Toronto Downtown",
+  "observed": "2026-12-14T00:00:00Z",
+  "forecastMax": 4
+ },
  "links": {
   "forecast": "https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383",
   "alerts": "https://weather.gc.ca/warnings/report_e.html?ON61"

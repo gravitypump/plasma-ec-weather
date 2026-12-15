@@ -30,7 +30,12 @@ const POP_CASES = [
     ["Rain ending overnight then cloudy with 40 percent chance of rain showers or flurries. Rainfall amount 10 to 20 mm. Low plus 2.", 70, "70%+", true],
     ["Cloudy with 60 percent chance of rain showers or flurries. High plus 3.", 60, "60%", false],
     ["Cloudy. 40 percent chance of drizzle. Risk of freezing drizzle. Low minus 1.", 40, "40%", false],
-    ["Cloudy. Risk of freezing drizzle. Low minus 1.", 70, "70%+", true],
+    // No-percent hedged wording is "Risk", not 70%+ (pop 30 so it still outranks a dry period).
+    ["Cloudy. Risk of freezing drizzle. Low minus 1.", 30, "Risk", false, true],
+    ["Mainly sunny. Risk of a thunderstorm. High 28.", 30, "Risk", false, true],
+    ["Cloudy with chance of showers. Low 8.", 30, "Risk", false, true],
+    ["Cloudy with a slight chance of flurries. Low minus 2.", 30, "Risk", false, true],
+    ["Cloudy. Risk of freezing drizzle. Rain beginning in the afternoon. Low minus 1.", 70, "70%+", true],
     ["Sunny. Wind becoming northwest 30 km/h gusting to 50. High minus 5. Wind chill minus 15.", 0, "", false],
     ["Clear. Blowing snow in open areas. Low minus 20.", 0, "", false],
     ["Freezing rain changing to rain in the afternoon. High plus 2.", 70, "70%+", true],
@@ -50,9 +55,11 @@ const POP_CASES = [
     ["Cloudy. 40 percent chance of showers late this evening and after midnight. Rain beginning after midnight.", 70, "70%+", true],
     ["Mainly cloudy. 30 percent chance of flurries this evening. Snow beginning overnight. Low minus 6.", 70, "70%+", true],
 ];
-for (const [text, pop, label, inferred] of POP_CASES) {
-    eq(E.parsePop(text), { pop: pop, popLabel: label, popInferred: inferred }, "parsePop(" + JSON.stringify(text) + ")");
+for (const [text, pop, label, inferred, risk] of POP_CASES) {
+    eq(E.parsePop(text), { pop: pop, popLabel: label, popInferred: inferred, popRisk: !!risk }, "parsePop(" + JSON.stringify(text) + ")");
 }
+eq(E.parsePop("Cloudy. Risk of freezing drizzle.", "fr"), { pop: 30, popLabel: "Risque", popInferred: false, popRisk: true }, "parsePop: French Risque");
+eq(E.parsePop("Rain.", "fr").popLabel, "70%+", "parsePop: plain wording stays 70%+ in French");
 
 // ---------------------------------------------------------------- 2. amount text parsing
 const AMT_CASES = [
@@ -280,26 +287,26 @@ eq([U.isNewer("1.1", "1.09"), U.isNewer("1.11", "1.1"), U.isNewer("2.0", "1.99")
     [true, true, true, false, false], "isNewer compares decimals");
 eq([U.isNewer("v1.2", "1.1"), U.isNewer("", "1.1"), U.isNewer("1.2", ""), U.isNewer("1.2.3", "1.1"), U.isNewer("abc", "1.0")],
     [true, false, false, false, false], "isNewer: v prefix ok, junk never newer");
-const A = "https://github.com/gravitypump/plasma-ec-weather/releases/download/v1.2/plasma-ec-weather-1.2.plasmoid";
+const A = "https://github.com/gravitypump/plasma-gp-weather/releases/download/v1.2/plasma-gp-weather-1.2.plasmoid";
 eq([U.isTrustedAsset(A),
     U.isTrustedAsset(A.replace("gravitypump", "someoneelse")),
     U.isTrustedAsset(A.replace(".plasmoid", ".sh")),
     U.isTrustedAsset(A + "?x=1"),
-    U.isTrustedAsset(A.replace("plasma-ec-weather-1.2", "a$(rm -rf ~)")),
-    U.isTrustedAsset("http://github.com/gravitypump/plasma-ec-weather/releases/download/v1.2/x.plasmoid")],
+    U.isTrustedAsset(A.replace("plasma-gp-weather-1.2", "a$(rm -rf ~)")),
+    U.isTrustedAsset("http://github.com/gravitypump/plasma-gp-weather/releases/download/v1.2/x.plasmoid")],
     [true, false, false, false, false, false], "only this repo's https .plasmoid assets are trusted");
-const rel = U.parseRelease({ tag_name: "v1.2", html_url: "https://github.com/gravitypump/plasma-ec-weather/releases/tag/v1.2",
+const rel = U.parseRelease({ tag_name: "v1.2", html_url: "https://github.com/gravitypump/plasma-gp-weather/releases/tag/v1.2",
     body: "## What's new\n\n- **Faster** search\n- See [docs](https://x)\n", draft: false, prerelease: false,
     published_at: "2027-01-01T00:00:00Z",
     assets: [{ browser_download_url: "https://evil.example/x.plasmoid" }, { browser_download_url: A }] });
-eq(rel, { version: "1.2", url: "https://github.com/gravitypump/plasma-ec-weather/releases/tag/v1.2",
+eq(rel, { version: "1.2", url: "https://github.com/gravitypump/plasma-gp-weather/releases/tag/v1.2",
     notes: "What's new\n\n• Faster search\n• See docs", asset: A, published: "2027-01-01T00:00:00Z" }, "parseRelease");
 eq([U.parseRelease({ tag_name: "v1.3", draft: true }), U.parseRelease({ tag_name: "nightly" }), U.parseRelease(null)],
     [null, null, null], "parseRelease skips drafts, odd tags, junk");
 eq(U.parseRelease({ tag_name: "1.2", html_url: "https://evil.example/" }).url, U.RELEASES_URL, "release url limited to this repo");
 eq(U.parseRelease({ tag_name: "v1.30", assets: [{ browser_download_url: A }] }).asset, "",
     "an asset from another release (v1.2 file offered as v1.30) is refused");
-eq([U.assetVersion(A), U.assetVersion("https://github.com/gravitypump/plasma-ec-weather/releases/download/v1.23/plasma-ec-weather.plasmoid"), U.assetVersion("x")],
+eq([U.assetVersion(A), U.assetVersion("https://github.com/gravitypump/plasma-gp-weather/releases/download/v1.23/plasma-gp-weather.plasmoid"), U.assetVersion("x")],
     ["1.2", "1.23", ""], "assetVersion");
 ok(U.installCommand(A).indexOf("--proto =https --proto-redir =https") !== -1 && U.installCommand(A).indexOf("--https-only") !== -1,
     "installCommand downloads over https only");
@@ -346,6 +353,153 @@ const pageQml = fs.readFileSync(require("path").join(lib.PKG, "ui", "settings", 
 ok(/property real cfg_widgetScale\n/.test(pageQml) && /property real cfg_widgetScaleDefault\n/.test(pageQml), "ConfigPage declares cfg_widgetScale");
 const cfgQml = fs.readFileSync(require("path").join(lib.PKG, "config", "config.qml"), "utf8");
 ok(cfgQml.indexOf('"ConfigLocation.qml"') < cfgQml.indexOf('"ConfigSize.qml"'), "Size page listed after Location");
+
+// ---------------------------------------------------------------- 11. language (fr display, English parsing)
+const mfr = E.buildModel(city, alertsSample, fixtureNow, LINKS, { lang: "fr" });
+eq(lib.validateModel(mfr, { expectPeriods: 12, expectHourly: 24 }), [], "French fixture model shape");
+eq([m.lang, mfr.lang, E.buildModel(city, null, fixtureNow, LINKS).lang, E.buildModel(city, null, fixtureNow, LINKS, { lang: "de" }).lang],
+    ["en", "fr", "en", "en"], "model.lang (default and unknown -> en)");
+eq([mfr.stationName, mfr.regionName], ["Aéroport int. Pearson de Toronto", "ville de Toronto"], "French station and region");
+eq(mfr.current.condition, city.properties.currentConditions.condition.fr, "French current condition");
+eq(mfr.hourly[0].condition, city.properties.hourlyForecastGroup.hourlyForecasts[0].condition.fr, "French hourly condition");
+eq(mfr.days.map(d => d.label), ["Aujourd'hui", "lun.", "mar.", "mer.", "jeu.", "ven."], "French day labels");
+eq(mfr.days.map(d => d.shortLabel), ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven."], "French short labels");
+eq(mfr.days.map(d => d.key), m.days.map(d => d.key), "day keys are language-free");
+eq(mfr.periods[0].name, city.properties.forecastGroup.forecasts[0].period.textForecastName.fr, "French period name");
+eq(mfr.periods[0].text, city.properties.forecastGroup.forecasts[0].textSummary.fr, "French period text");
+eq(mfr.periods[0].summary, city.properties.forecastGroup.forecasts[0].abbreviatedForecast.textSummary.fr, "French period summary");
+// Parsing is language-independent: everything but the display strings is identical.
+function stripText(model) {
+    const c = JSON.parse(JSON.stringify(model));
+    delete c.lang; delete c.stationName; delete c.regionName; delete c.current.condition;
+    c.hourly.forEach(h => delete h.condition);
+    c.periods.forEach(p => { delete p.name; delete p.summary; delete p.text; if (p.uv) delete p.uv.category; if (p.windChill) delete p.windChill.text; });
+    c.days.forEach(d => { delete d.label; delete d.shortLabel;
+        for (const k of ["day", "night"]) if (d[k]) { delete d[k].name; delete d[k].summary; delete d[k].text; } });
+    c.alerts.forEach(a => { delete a.title; delete a.shortTitle; delete a.text; delete a.area; delete a.impact; delete a.confidence; });
+    return c;
+}
+eq(stripText(mfr), stripText(m), "French and English models differ only in display strings");
+eq(mfr.days.map(d => [d.pop, d.popLabel, d.precipType, d.amountText]), m.days.map(d => [d.pop, d.popLabel, d.precipType, d.amountText]),
+    "POP/type/amounts parsed from English in French mode");
+ok(mfr.days.every((d, i) => d.day === null || mfr.periods.indexOf(d.day) >= 0), "French days share period objects");
+eq(E.formatRange({ lo: 0, hi: 2.5, upTo: true }, "cm", "fr"), "jusqu'à 2,5 cm", "formatRange French");
+eq(E.formatRange({ lo: 10, hi: 20, upTo: false }, "mm", "fr"), "10–20 mm", "formatRange French range");
+// Alerts in French (flat *_fr fields), falling back to English when the French is empty
+const frFeat = feat({ alert_name_fr: "avertissement de pluie", alert_short_name_fr: "Pluie", alert_text_fr: "Texte fr",
+    feature_name_fr: "ville de Toronto", impact_en: "Moderate", impact_fr: "modéré", confidence_en: "High", confidence_fr: "élevée" });
+const alFr = E.parseAlerts({ features: [frFeat] }, NOW, "fr")[0];
+eq([alFr.title, alFr.shortTitle, alFr.text, alFr.area, alFr.impact, alFr.confidence],
+    ["Avertissement de pluie", "Pluie", "Texte fr", "ville de Toronto", "modéré", "élevée"], "alert in French");
+const alEn = E.parseAlerts({ features: [frFeat] }, NOW, "en")[0];
+eq([alEn.title, alEn.shortTitle, alEn.text, alEn.area, alEn.impact, alEn.confidence],
+    ["Rainfall warning", "Rainfall", "x", "City of Toronto", "moderate", "high"], "alert impact/confidence in English (lower case)");
+const alNo = E.parseAlerts({ features: [feat({})] }, NOW, "fr")[0];
+eq([alNo.title, alNo.area, alNo.text, alNo.impact, alNo.confidence], ["Rainfall warning", "City of Toronto", "x", "", ""],
+    "French alert with no French fields falls back to English");
+eq(cw2.map(a => [a.impact, a.confidence]), [["", ""], ["", ""], ["", ""]], "city page warnings have empty impact/confidence");
+const cwFr = E.parseCityPageWarnings({ properties: { region: { en: "Greater Victoria", fr: "Grand Victoria" }, warnings: [
+    { type: { en: "warning" }, alertColourLevel: { en: "yellow" }, description: { en: "YELLOW WARNING - WIND", fr: "AVERTISSEMENT JAUNE - VENT" } }] } }, NOW, "fr");
+eq([cwFr[0].title, cwFr[0].area, cwFr[0].colour], ["Avertissement jaune - vent", "Grand Victoria", "yellow"], "city page warning in French");
+
+// ---------------------------------------------------------------- 12. risk wording in a model
+function lp(tfn, value, text, extra) {   // like fp(), plus uv/windChill blocks and French text
+    const f = fp(tfn, value, text, extra);
+    if (extra && extra.uv) f.uv = { category: { en: extra.uv[1], fr: extra.uv[2] }, index: { en: String(extra.uv[0]), fr: String(extra.uv[0]) },
+        textSummary: { en: "UV index " + extra.uv[0], fr: "Indice UV " + extra.uv[0] } };
+    if (extra && extra.wc !== undefined) f.windChill = { textSummary: { en: "Wind chill minus " + (-extra.wc) + ".", fr: "Refroidissement éolien moins " + (-extra.wc) + "." },
+        calculated: { en: String(extra.wc), fr: String(extra.wc) } };
+    return f;
+}
+syn = { properties: { forecastGroup: { timestamp: { en: "2026-12-14T10:00:00Z" }, forecasts: [
+    lp("Today", "Monday", "Cloudy. Risk of freezing drizzle. High 1.", { temp: 1, uv: [2, "low", "bas"] }),
+    lp("Tonight", "Monday night", "Cloudy. Low minus 4.", { temp: -4, cls: "low", wc: -9 }),
+    lp("Tuesday", "Tuesday", "Sunny. High minus 2.", { temp: -2, icon: 0, uv: [5, "moderate", "modéré"], wc: -12 }),
+    lp("Tuesday night", "Tuesday night", "Clear. Low minus 15.", { temp: -15, cls: "low", wc: -24 }),
+    lp("Wednesday", "Wednesday", "Cloudy. High 0.", { temp: 0 }),
+] } } };
+sm = E.buildModel(syn, null, Date.parse("2026-12-14T10:00:00Z"), LINKS);
+eq(lib.validateModel(sm), [], "uv/windChill synthetic model shape");
+eq([sm.periods[0].popLabel, sm.periods[0].pop, sm.periods[0].popRisk, sm.days[0].popLabel, sm.days[0].pop, sm.days[0].popRisk],
+    ["Risk", 30, true, "Risk", 30, true], "Risk wording reaches period and day");
+eq(sm.periods[1].popRisk, false, "dry period popRisk false");
+eq(E.buildModel(syn, null, Date.parse("2026-12-14T10:00:00Z"), LINKS, { lang: "fr" }).days[0].popLabel, "Risque", "Risque in French day");
+eq(sm.periods[0].uv, { index: 2, category: "low" }, "period uv");
+eq(sm.periods[0].windChill, null, "no wind chill block -> null");
+eq(sm.periods[1].uv, null, "no uv block -> null");
+eq(sm.periods[1].windChill, { value: -9, text: "Wind chill minus 9." }, "period windChill");
+eq(sm.days[0].uv, { index: 2, category: "low" }, "day uv");
+eq(sm.days[0].windChill, { value: -9, text: "Wind chill minus 9." }, "day windChill from the night half");
+eq([sm.days[1].uv.index, sm.days[1].windChill.value], [5, -24], "day takes highest uv and lowest wind chill of its halves");
+eq([sm.days[2].uv, sm.days[2].windChill], [null, null], "day with neither -> null");
+const smFr = E.buildModel(syn, null, Date.parse("2026-12-14T10:00:00Z"), LINKS, { lang: "fr" });
+eq([smFr.days[1].uv, smFr.days[1].windChill], [{ index: 5, category: "modéré" }, { value: -24, text: "Refroidissement éolien moins 24." }], "uv/windChill in French");
+// odd shapes never throw
+const odd = E.parsePeriod({ uv: { index: { en: "abc" } }, windChill: { calculated: { en: "" } } }, "en");
+eq([odd.uv, odd.windChill], [null, null], "unusable uv/windChill -> null");
+eq(E.parsePeriod({ uv: { category: { en: "low", fr: "bas" } } }, "fr").uv, { index: null, category: "bas" }, "uv with category only");
+
+// ---------------------------------------------------------------- 13. normals
+eq(m.normals, { highC: 2, lowC: -6 }, "normals from the Toronto fixture");
+eq(mfr.normals, { highC: 2, lowC: -6 }, "normals in French mode");
+eq(E.buildModel({ properties: { forecastGroup: { regionalNormals: { temperature: [{ class: { en: "low" }, value: { en: -12 } }] } } } }, null, NOW, null).normals,
+    { highC: null, lowC: -12 }, "normals with only a low");
+eq(E.buildModel({ properties: { forecastGroup: { forecasts: [] } } }, null, NOW, null).normals, null, "no normals -> null");
+
+// ---------------------------------------------------------------- 14. AQHI
+const aqhiObs = lib.loadJson("aqhi-toronto.json");
+const aqhiFc = lib.loadJson("aqhi-forecast-toronto.json");
+const TOR = { lat: 43.65, lon: -79.38 };
+const aqNow = Date.parse("2026-12-15T04:15:00Z");
+const aq = E.parseAqhi(aqhiObs, aqhiFc, TOR.lat, TOR.lon, "en", aqNow);
+eq(lib.validateModel(Object.assign({}, m, { aqhi: aq })), [], "model with aqhi validates");
+eq([aq.value, aq.category, aq.location, aq.observed], [2, "low", "Toronto Downtown", "2026-12-15T03:00:00Z"], "live sample: nearest station, newest reading");
+ok(aq.forecastMax !== null && aq.forecastMax >= 1, "live sample: forecast max present (" + aq.forecastMax + ")");
+eq(E.parseAqhi(aqhiObs, aqhiFc, TOR.lat, TOR.lon, "fr", aqNow).location, "centre-ville de Toronto", "French station name");
+eq([E.aqhiStationId(aqhiObs, TOR.lat, TOR.lon, aqNow), E.aqhiStationId(aqhiObs, 43.45, -79.71, aqNow), E.aqhiStationId(null, 1, 2, aqNow)],
+    ["FCWYG", "FCGKZ", ""], "aqhiStationId follows parseAqhi");
+eq(E.parseAqhi(aqhiObs, null, TOR.lat, TOR.lon, "en", aqNow).forecastMax, null, "no forecast -> forecastMax null");
+eq(E.parseAqhi(aqhiObs, aqhiFc, 43.45, -79.71, "en", aqNow).location, "Oakville", "nearest station follows the city");
+eq(E.parseAqhi(aqhiObs, aqhiFc, TOR.lat, TOR.lon, "en", aqNow + 7 * 3600000), null, "readings older than 6 h are ignored");
+eq(E.buildModel(city, null, fixtureNow, LINKS, { lang: "en", aqhi: aq }).aqhi, aq, "buildModel passes opts.aqhi through");
+eq(m.aqhi, null, "model.aqhi null by default");
+function ao(id, name, lon, lat, time, v) {
+    return { geometry: { coordinates: [lon, lat] }, properties: { location_id: id, location_name_en: name, observation_datetime: time, aqhi: v } };
+}
+const T0 = "2026-12-15T03:00:00Z";
+const synObs = { features: [ao("A", "Far", -79.0, 43.65, T0, 9.2), ao("B", "Near", -79.37, 43.66, "2026-12-15T02:00:00Z", 4.4),
+    ao("B", "Near", -79.37, 43.66, T0, 6.6), ao("C", "Nowhere", -79.38, 43.65, T0, null)] };
+eq(E.parseAqhi(synObs, null, 43.65, -79.38, "en", aqNow), { value: 7, category: "high", location: "Near", observed: T0, forecastMax: null },
+    "synthetic: nearest station with a value, newest reading, rounds 6.6 to 7");
+eq([2.4, 3.4, 3.5, 6.4, 6.5, 10.4, 10.5, 14].map(v => E.parseAqhi({ features: [ao("A", "A", -79.38, 43.65, T0, v)] }, null, 43.65, -79.38, "en", aqNow).category),
+    ["low", "low", "moderate", "moderate", "high", "high", "very high", "very high"], "category bands");
+eq(E.parseAqhi({ features: [ao("A", "A", -79.38, 43.65, T0, 0.3)] }, null, 43.65, -79.38, "en", aqNow).value, 1, "value never below 1");
+eq(E.parseAqhi({ features: [ao("A", "A", -79.38, 43.65, T0, 12.4)] }, null, 43.65, -79.38, "en", aqNow).value, 12, "11+ kept as the number (card shows 10+)");
+const synFc = { features: [
+    { properties: { location_id: "B", publication_datetime: "2026-12-14T22:00:00Z", forecast_datetime: "2026-12-15T10:00:00Z", aqhi: 3 } },
+    { properties: { location_id: "B", publication_datetime: "2026-12-14T22:00:00Z", forecast_datetime: "2026-12-15T16:00:00Z", aqhi: 5 } },
+    { properties: { location_id: "B", publication_datetime: "2026-12-14T22:00:00Z", forecast_datetime: "2026-12-17T16:00:00Z", aqhi: 9 } },  // beyond 24 h
+    { properties: { location_id: "B", publication_datetime: "2026-12-12T11:00:00Z", forecast_datetime: "2026-12-15T11:00:00Z", aqhi: 8 } },  // old publication
+    { properties: { location_id: "A", publication_datetime: "2026-12-14T22:00:00Z", forecast_datetime: "2026-12-15T11:00:00Z", aqhi: 10 } },  // other station
+] };
+eq(E.parseAqhi(synObs, synFc, 43.65, -79.38, "en", aqNow).forecastMax, 5, "forecastMax: this station, newest publication, next 24 h");
+for (const bad of [null, undefined, {}, [], "x", { features: [null, {}, { properties: {} }, { properties: { aqhi: "n/a" } }] }]) {
+    eq(E.parseAqhi(bad, bad, 43.65, -79.38, "en", aqNow), null, "parseAqhi(" + JSON.stringify(bad) + ") -> null");
+}
+
+// ---------------------------------------------------------------- 15. bundled sample model (fixtureMode 1)
+const sample = lib.loadJson("sample-model.json");
+eq(JSON.stringify(lib.loadQmlFixture("sampleModel.js")), JSON.stringify(sample), "sampleModel.js == sample-model.json");
+(function () {
+    // The JSON copies of day.day/night are separate objects; relink them to the periods so the shape check applies.
+    const sm2 = JSON.parse(JSON.stringify(sample));
+    sm2.days.forEach(d => ["day", "night"].forEach(k => {
+        if (d[k]) d[k] = sm2.periods.find(p => JSON.stringify(p) === JSON.stringify(d[k])) || d[k];
+    }));
+    eq(lib.validateModel(sm2, { expectPeriods: 12 }), [], "sample model shape");
+})();
+ok(sample.days.some(d => d.uv) && sample.days.some(d => d.windChill) && sample.normals && sample.aqhi, "sample shows uv, wind chill, normals and aqhi");
+ok(sample.alerts.some(a => a.impact && a.confidence) && sample.days.some(d => d.popRisk), "sample shows alert impact/confidence and a Risk day");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

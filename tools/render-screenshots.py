@@ -2,9 +2,9 @@
 """Render the README screenshots offscreen.
 
 Draws WeatherView.qml (the whole card, no Plasma imports) with the fixture data in a few states, at the
-Plasma scale the widget was designed for, and puts each on a plain dark background. Also renders the two
-settings pages (Location with a search typed in, and About & Updates showing an available update) in the
-current Plasma colour scheme.
+Plasma scale the widget was designed for, and puts each on a plain dark background. Also renders the
+settings pages (Location with a search typed in, Size, Display, and About & Updates showing an available
+update) in the current Plasma colour scheme.
 
 Usage:  python3 tools/render-screenshots.py [--size 700x560] [--out screenshots]
 Needs:  PyQt6 (system Qt 6 with Breeze icons), Pillow.
@@ -28,13 +28,16 @@ from PIL import Image  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTENTS = os.path.join(ROOT, "package", "contents")
 
-# name -> (mode, description)
+# name -> (mode, description, size override or None)
 SHOTS = [
-    ("card", "sample", "Sample data with a test snowfall warning"),
-    ("real-data", "real", "Real EC data from the fixture, no alerts"),
-    ("day-detail", "detail1", "Day sheet open"),
-    ("alerts", "alerts", "Alert sheet open"),
-    ("cold", "cold", "Cold day with wind chill"),
+    ("card", "sample", "Sample data with a test snowfall warning", None),
+    ("real-data", "real", "Real EC data from the fixture, no alerts", None),
+    ("day-detail", "detail1", "Day sheet open", None),
+    ("alerts", "alerts", "Alert sheet open", None),
+    ("cold", "cold", "Cold day with wind chill", None),
+    ("card-fr", "fr", "French card, 24-hour clock", None),
+    ("card-compact", "compact", "Size 0.6x: compact layout, no hourly strip", (420, 336)),
+    ("card-extras", "extras", "UV, wind chill, air quality and normals on", None),
 ]
 
 # Settings pages: name -> (width, height, QML body, text to type in the city search or None)
@@ -55,6 +58,18 @@ SETTINGS = [
         anchors.fill: parent
         cfg_widgetScale: 0.8; cfg_widgetScaleDefault: 1.0
     }""", None),
+    ("settings-display", 720, 820, r"""
+    Ui.ConfigDisplay {
+        anchors.fill: parent
+        cfg_use24Hour: true; cfg_use24HourDefault: false
+        cfg_language: "en"; cfg_languageDefault: "en"
+        cfg_uvMode: 0; cfg_uvModeDefault: 0
+        cfg_windChillMode: 0; cfg_windChillModeDefault: 0
+        cfg_showAqhi: true; cfg_showAqhiDefault: false
+        cfg_showNormals: true; cfg_showNormalsDefault: false
+        cfg_brightText: false; cfg_brightTextDefault: false
+        cfg_clickOpensBrowser: true; cfg_clickOpensBrowserDefault: true
+    }""", None),
     ("settings-about", 720, 760, r"""
     Flickable {
         anchors.fill: parent
@@ -62,10 +77,10 @@ SETTINGS = [
         Settings.AboutView {
             id: about
             x: 20; y: 20; width: parent.width - 40
-            installedVersion: "1.24"
-            latestVersion: "1.30"
+            installedVersion: "2.00"
+            latestVersion: "2.10"
             latestNotes: "\u2022 Sample release notes for the screenshot\n\u2022 Shown here when a newer version is published"
-            latestUrl: "https://github.com/gravitypump/plasma-ec-weather/releases"
+            latestUrl: "https://github.com/gravitypump/plasma-gp-weather/releases"
             hasPackage: true
             lastCheck: new Date().toISOString()
         }
@@ -92,6 +107,7 @@ import "%(fx)s/sampleModel.js" as Sample
 import "%(code)s/ecparse.js" as EcParse
 import "%(fx)s/citypageToronto.js" as CityFixture
 import "%(fx)s/alertsTorontoEmpty.js" as AlertsEmpty
+import "%(fx)s/alertsTorontoSample.js" as AlertsSample
 
 Item {
     id: h
@@ -102,6 +118,10 @@ Item {
         if (mode === "real")
             return EcParse.buildModel(CityFixture.data, AlertsEmpty.data,
                 Date.parse(CityFixture.data.properties.lastUpdated), { forecast: "", alerts: "" })
+        if (mode === "fr")
+            return EcParse.buildModel(CityFixture.data, AlertsSample.data,
+                Date.parse(CityFixture.data.properties.lastUpdated), { forecast: "", alerts: "" }, { lang: "fr" })
+        // "extras" uses the sample model, which carries UV, wind chill, normals and air quality.
         var m = clone(Sample.data)
         if (mode === "cold") {
             m.alerts = []
@@ -120,6 +140,16 @@ Item {
         wxError: ""
         stale: false
         loading: false
+        // Pin the clock to 12 minutes after the data was issued, so the footer reads "updated 12 min ago" rather
+        // than the fixture's real age; and to January, so Auto shows wind chill and not UV.
+        nowMs: wx && wx.updated ? Date.parse(wx.updated) + 12 * 60000 : Date.now()
+        month: 0
+        use24Hour: h.mode === "fr"
+        lang: h.mode === "fr" ? "fr" : "en"
+        uvMode: h.mode === "extras" ? 1 : 0
+        windChillMode: h.mode === "extras" ? 1 : 0
+        showAqhi: h.mode === "extras"
+        showNormals: h.mode === "extras"
     }
     Component.onCompleted: {
         if (mode.indexOf("detail") === 0) v.showDay(Number(mode.substr(6)))
@@ -156,7 +186,7 @@ def main():
 
     app = QGuiApplication(sys.argv[:1])
     QIcon.setThemeName("breeze-dark")
-    tmp = tempfile.mkdtemp(prefix="ecweather-render-")
+    tmp = tempfile.mkdtemp(prefix="gpweather-render-")
     views = []
     failed = []
 
@@ -165,7 +195,8 @@ def main():
         "fx": file_url(os.path.join(CONTENTS, "fixtures")),
         "code": file_url(os.path.join(CONTENTS, "code")),
     }
-    jobs = [(name, HARNESS % dict(urls, w=w, h=h, mode=mode), None) for name, mode, _ in SHOTS]
+    jobs = [(name, HARNESS % dict(urls, w=(sz or (w, h))[0], h=(sz or (w, h))[1], mode=mode), None)
+            for name, mode, _, sz in SHOTS]
     jobs += [(name, SETTINGS_HARNESS % dict(urls, w=sw, h=sh, body=body), search)
              for name, sw, sh, body, search in SETTINGS]
 

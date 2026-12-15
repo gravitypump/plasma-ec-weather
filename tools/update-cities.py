@@ -39,7 +39,7 @@ def main():
         with open(args.src) as f:
             data = json.load(f)
     else:
-        req = urllib.request.Request(URL, headers={"User-Agent": "plasma-ec-weather/update-cities"})
+        req = urllib.request.Request(URL, headers={"User-Agent": "plasma-gp-weather/update-cities"})
         with urllib.request.urlopen(req, timeout=180) as r:
             data = json.load(r)
 

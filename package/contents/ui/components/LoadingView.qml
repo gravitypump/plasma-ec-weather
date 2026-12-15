@@ -37,14 +37,14 @@ Item {
             ColumnLayout {
                 spacing: lv.st.px(6)
                 Text {
-                    text: lv.error !== "" ? "Weather unavailable" : "Loading weather…"
+                    text: lv.error !== "" ? lv.st.tr("unavailable") : lv.st.tr("loading")
                     color: lv.st.text
                     font.family: lv.st.family
                     font.weight: Font.Medium
                     font.pixelSize: lv.st.fpx(24, 17)
                 }
                 Text {
-                    text: lv.error !== "" ? lv.error + "  ·  click to retry" : "Environment Canada"
+                    text: lv.error !== "" ? lv.error + "  ·  " + lv.st.tr("clickRetry") : lv.st.tr("ec")
                     color: lv.error !== "" ? lv.st.amber : lv.st.text2
                     font.family: lv.st.family
                     font.pixelSize: lv.st.fpx(16, 14)

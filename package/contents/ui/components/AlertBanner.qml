@@ -53,23 +53,25 @@ Rectangle {
             }
         }
 
+        // The title shortens first; the "until" time keeps its full width.
         Text {
-            Layout.fillWidth: false
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             text: banner.first ? banner.first.title : ""
             color: st.text
             font.family: st.family
             font.weight: Font.DemiBold
             font.pixelSize: st.fpx(19)
             elide: Text.ElideRight
-            Layout.maximumWidth: banner.width * 0.55
         }
 
         Text {
             Layout.fillWidth: true
+            Layout.minimumWidth: implicitWidth
             text: {
                 if (!banner.first) return ""
-                if (banner.first.eventEnd) return "until " + st.dayTime(banner.first.eventEnd)
-                return banner.first.issued ? "issued " + st.dayTime(banner.first.issued) : ""
+                if (banner.first.eventEnd) return st.tr("until", st.dayTime(banner.first.eventEnd))
+                return banner.first.issued ? st.tr("issuedLower", st.dayTime(banner.first.issued)) : ""
             }
             color: st.text2
             font.family: st.family
@@ -88,7 +90,7 @@ Rectangle {
             Text {
                 id: moreText
                 anchors.centerIn: parent
-                text: "+" + banner.extra + " more"
+                text: st.tr("more", banner.extra)
                 color: st.text2
                 font.family: st.family
                 font.weight: Font.Medium

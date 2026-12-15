@@ -2,7 +2,7 @@
 // Update checks against the project's GitHub releases. Pure functions plus one fetch helper, shared by the
 // widget (background check) and the About & Updates settings page (Check now / Update now).
 
-var REPO = "gravitypump/plasma-ec-weather"
+var REPO = "gravitypump/plasma-gp-weather"
 var REPO_URL = "https://github.com/" + REPO
 var RELEASES_URL = REPO_URL + "/releases"
 var ISSUES_URL = REPO_URL + "/issues"
@@ -39,10 +39,10 @@ function isNewer(candidate, current) {
 // Only release assets of this repository may be installed by the one-click updater.
 function isTrustedAsset(url) {
     return typeof url === "string"
-        && /^https:\/\/github\.com\/gravitypump\/plasma-ec-weather\/releases\/download\/v\d+(\.\d+)?\/[A-Za-z0-9._-]+\.plasmoid$/.test(url)
+        && /^https:\/\/github\.com\/gravitypump\/plasma-gp-weather\/releases\/download\/v\d+(\.\d+)?\/[A-Za-z0-9._-]+\.plasmoid$/.test(url)
 }
 
-// ".../releases/download/v1.23/plasma-ec-weather.plasmoid" -> "1.23"
+// ".../releases/download/v1.23/plasma-gp-weather.plasmoid" -> "1.23"
 function assetVersion(url) {
     var m = /\/releases\/download\/v(\d+(?:\.\d+)?)\//.exec(String(url || ""))
     return m ? m[1] : ""

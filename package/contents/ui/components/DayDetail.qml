@@ -4,30 +4,33 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import "../../code/i18n.js" as I18n
 
 Overlay {
     id: dd
     property var days: []
     property int index: -1
     property string forecastUrl: ""
+    property bool showUv: false
+    property bool showWindChill: false
 
     readonly property var day: (index >= 0 && days && index < days.length) ? days[index] : null
 
     function show(i) { index = i; open = true; flick.contentY = 0 }
 
     readonly property string longDate: day ? st.longDate(day.key) : ""
+    // Today and Tonight are the only labels that aren't a weekday name.
+    readonly property bool isToday: !!day && (day.label === st.tr("today") || day.label === st.tr("tonight"))
     title: {
         if (!day) return ""
-        if (day.label === "Today" || day.label === "Tonight") return day.label
-        var i = longDate.indexOf(",")
-        return i > 0 ? longDate.substr(0, i) : day.label
+        if (isToday) return day.label
+        var w = st.weekdayLong(day.key)
+        return w !== "" ? w : day.label
     }
     // "Sunday, December 13" for Today, else "December 14"
     subtitle: {
         if (!day) return ""
-        if (day.label === "Today" || day.label === "Tonight") return longDate
-        var i = longDate.indexOf(", ")
-        return i > 0 ? longDate.substr(i + 2) : longDate
+        return isToday ? longDate : st.monthDay(day.key)
     }
 
     headerExtras: [
@@ -55,6 +58,7 @@ Overlay {
         contentHeight: sections.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        onContentYChanged: dd.poked()
 
         ColumnLayout {
             id: sections
@@ -65,6 +69,8 @@ Overlay {
                 Layout.fillWidth: true
                 st: dd.st
                 period: dd.day ? dd.day.day : null
+                showUv: dd.showUv
+                showWindChill: dd.showWindChill
                 visible: !!period
             }
             Rectangle {
@@ -77,6 +83,8 @@ Overlay {
                 Layout.fillWidth: true
                 st: dd.st
                 period: dd.day ? dd.day.night : null
+                showUv: dd.showUv
+                showWindChill: dd.showWindChill
                 visible: !!period
             }
         }
@@ -89,7 +97,7 @@ Overlay {
         st: dd.st
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        text: "Full forecast on weather.gc.ca"
+        text: dd.st.tr("fullForecast")
         url: dd.forecastUrl
     }
 
@@ -98,6 +106,8 @@ Overlay {
         id: sec
         property var st
         property var period: null
+        property bool showUv: false
+        property bool showWindChill: false
         spacing: sec.st.px(8)
 
         readonly property color pc: period ? st.precipColour(period.precipType) : st.rain
@@ -118,8 +128,8 @@ Overlay {
                         text: {
                             if (!sec.period) return ""
                             var n = sec.period.name || ""
-                            if (/^(tonight|today|this afternoon|this evening)$/i.test(n)) return n
-                            return sec.period.isNight ? "Night" : "Day"
+                            if (/^(tonight|today|this afternoon|this evening|ce soir(?: et cette nuit)?|aujourd.hui|cet après-midi)$/i.test(n)) return n
+                            return sec.period.isNight ? sec.st.tr("night") : sec.st.tr("day")
                         }
                         color: sec.st.text
                         font.family: sec.st.family
@@ -127,7 +137,7 @@ Overlay {
                         font.pixelSize: sec.st.fpx(21, 16)
                     }
                     Text {
-                        text: sec.period ? (sec.period.tempKind === "high" ? "High " : "Low ") + sec.st.temp(sec.period.tempC) : ""
+                        text: sec.period ? sec.st.tr(sec.period.tempKind === "high" ? "high" : "low", sec.st.temp(sec.period.tempC)) : ""
                         color: sec.period && sec.period.tempKind === "high" ? sec.st.high : sec.st.low
                         font.family: sec.st.family
                         font.weight: Font.Medium
@@ -142,7 +152,7 @@ Overlay {
                         visible: !!(sec.period && sec.period.popLabel)
                         glyphType: sec.period && sec.period.precipType === "snow" ? "snow" : "rain"
                         accent: sec.pc
-                        text: sec.period ? sec.period.popLabel + " chance" : ""
+                        text: !sec.period ? "" : (sec.period.popRisk ? sec.period.popLabel : sec.st.tr("chance", sec.period.popLabel))
                     }
                     Chip {
                         st: sec.st
@@ -156,10 +166,26 @@ Overlay {
                         accent: sec.st.text2
                         text: {
                             if (!sec.period) return ""
-                            var t = "Wind " + sec.st.wind(sec.period.windKmh, sec.period.windDir)
-                            if (sec.st.isNum(sec.period.gustKmh)) t += ", gusts " + Math.round(sec.period.gustKmh)
+                            var t = sec.st.tr("windLine", sec.st.wind(sec.period.windKmh, sec.period.windDir))
+                            if (sec.st.isNum(sec.period.gustKmh)) t += ", " + sec.st.tr("gusts", Math.round(sec.period.gustKmh))
                             return t
                         }
+                    }
+                    Chip {
+                        st: sec.st
+                        visible: sec.showUv && !!(sec.period && sec.period.uv && sec.st.isNum(sec.period.uv.index))
+                        accent: sec.st.amber
+                        text: {
+                            if (!visible) return ""
+                            var t = I18n.uvLabel(sec.st.lang, sec.period.uv.index)
+                            return sec.period.uv.category ? t + " · " + sec.period.uv.category : t
+                        }
+                    }
+                    Chip {
+                        st: sec.st
+                        visible: sec.showWindChill && !!(sec.period && sec.period.windChill && sec.st.isNum(sec.period.windChill.value))
+                        accent: "#8FB4E8"
+                        text: visible ? I18n.windChillLabel(sec.st.lang, sec.period.windChill.value) : ""
                     }
                 }
             }

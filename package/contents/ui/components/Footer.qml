@@ -1,7 +1,8 @@
-// "Environment Canada · Toronto Pearson · updated 8:00 PM" plus, on the right, a quiet
+// "Environment Canada · Toronto Pearson · updated 12 min ago · Sunset in 2 h 10 m" plus, on the right, a quiet
 // "Update available" link (when a newer release exists) and the status indicator (updating / stale / offline).
 import QtQuick
 import QtQuick.Layouts
+import "../../code/i18n.js" as I18n
 
 Item {
     id: f
@@ -11,6 +12,7 @@ Item {
     property bool stale: false
     property string error: ""
     property string updateVersion: ""      // newer release version, "" when none (or checks are off)
+    property double nowMs: Date.now()      // ticked by WeatherView so the age and countdown stay current
     signal refreshRequested()
     signal updateClicked()
 
@@ -22,20 +24,28 @@ Item {
         anchors.fill: parent
         spacing: f.st.px(14)
 
-        // Source and station shorten first when space is tight; the update time always shows.
+        // The station name shortens first when space is tight, then the sun countdown drops out; the data
+        // age always shows.
         Row {
+            id: left
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             clip: true
+            TextMetrics {
+                id: sourceMin
+                text: f.st.tr("ec")
+                font.family: f.st.family
+                font.pixelSize: f.st.fpx(15, 14)
+            }
             Text {
                 id: sourceText
-                width: Math.min(implicitWidth, parent.width - timeText.implicitWidth)
+                width: Math.min(implicitWidth, parent.width - timeText.implicitWidth - (sunText.visible ? sunText.implicitWidth : 0))
                 text: {
-                    var parts = ["Environment Canada"]
+                    var parts = [f.st.tr("ec")]
                     if (f.model && f.model.stationName) parts.push(f.st.shortStation(f.model.stationName))
                     return parts.join("  ·  ")
                 }
-                color: Qt.rgba(0.53, 0.57, 0.63, 1)
+                color: f.st.footerText
                 font.family: f.st.family
                 font.pixelSize: f.st.fpx(15, 14)
                 elide: Text.ElideRight
@@ -43,8 +53,21 @@ Item {
             Text {
                 id: timeText
                 visible: text !== ""
-                text: f.model && f.model.updated ? "  ·  updated " + f.st.time(f.model.updated) : ""
-                color: sourceText.color
+                text: {
+                    var iso = f.model && f.model.updated ? Date.parse(f.model.updated) : NaN
+                    return isNaN(iso) ? "" : "  ·  " + I18n.ageText(f.st.lang, f.nowMs - iso)
+                }
+                color: f.st.footerText
+                font.family: f.st.family
+                font.pixelSize: f.st.fpx(15, 14)
+            }
+            Text {
+                id: sunText
+                readonly property string full: f.model && f.model.current
+                    ? I18n.sunText(f.st.lang, f.model.current.sunrise, f.model.current.sunset, f.nowMs) : ""
+                visible: full !== "" && left.width - timeText.implicitWidth - implicitWidth >= sourceMin.advanceWidth
+                text: full !== "" ? "  ·  " + full : ""
+                color: f.st.footerText
                 font.family: f.st.family
                 font.pixelSize: f.st.fpx(15, 14)
             }
@@ -69,7 +92,7 @@ Item {
                     font.pixelSize: f.st.fpx(15, 14)
                 }
                 Text {
-                    text: "Update available"
+                    text: f.st.tr("updateAvailable")
                     color: updateMouse.containsMouse ? f.st.text : f.st.text2
                     font.family: f.st.family
                     font.pixelSize: f.st.fpx(15, 14)
@@ -112,8 +135,8 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: f.status === "error" ? f.error
-                        : f.status === "stale" ? "Data may be out of date"
-                        : "Updating…"
+                        : f.status === "stale" ? f.st.tr("stale")
+                        : f.st.tr("updating")
                     color: f.status === "error" ? f.st.amber : f.st.text2
                     font.family: f.st.family
                     font.pixelSize: f.st.fpx(15, 14)

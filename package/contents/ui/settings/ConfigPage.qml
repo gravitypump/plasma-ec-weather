@@ -11,6 +11,14 @@ KCM.SimpleKCM {
     property string cfg_forecastPageUrl
     property int cfg_refreshMinutes
     property real cfg_widgetScale
+    property bool cfg_use24Hour
+    property string cfg_language
+    property int cfg_uvMode
+    property int cfg_windChillMode
+    property bool cfg_showAqhi
+    property bool cfg_showNormals
+    property bool cfg_brightText
+    property bool cfg_clickOpensBrowser
     property int cfg_fixtureMode
     property bool cfg_updateCheck
     property string cfg_latestVersion
@@ -25,6 +33,14 @@ KCM.SimpleKCM {
     property string cfg_forecastPageUrlDefault
     property int cfg_refreshMinutesDefault
     property real cfg_widgetScaleDefault
+    property bool cfg_use24HourDefault
+    property string cfg_languageDefault
+    property int cfg_uvModeDefault
+    property int cfg_windChillModeDefault
+    property bool cfg_showAqhiDefault
+    property bool cfg_showNormalsDefault
+    property bool cfg_brightTextDefault
+    property bool cfg_clickOpensBrowserDefault
     property int cfg_fixtureModeDefault
     property bool cfg_updateCheckDefault
     property string cfg_latestVersionDefault

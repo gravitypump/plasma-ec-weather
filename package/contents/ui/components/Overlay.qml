@@ -12,6 +12,8 @@ Item {
     default property alias content: body.data
     // Extra controls placed left of the close button (e.g. prev/next).
     property alias headerExtras: extras.data
+    // Something happened inside the sheet (scrolling); the card uses it to restart the auto-close timer.
+    signal poked()
 
     visible: opacity > 0.01
     opacity: open ? 1 : 0

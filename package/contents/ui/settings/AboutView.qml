@@ -66,7 +66,7 @@ ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
             Layout.fillWidth: true
             Kirigami.Heading {
-                text: "EC Weather"
+                text: "GP Weather"
                 level: 1
             }
             QQC2.Label {
@@ -281,7 +281,7 @@ ColumnLayout {
                 text: "2. Install it with Add or Manage Widgets… → Get New… → Install Widget From Local File…, or from a terminal:"
             }
             CommandRow {
-                command: "kpackagetool6 -t Plasma/Applet -u ~/Downloads/plasma-ec-weather.plasmoid"
+                command: "kpackagetool6 -t Plasma/Applet -u ~/Downloads/plasma-gp-weather.plasmoid"
             }
             QQC2.Label {
                 Layout.fillWidth: true

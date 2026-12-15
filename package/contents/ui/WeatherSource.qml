@@ -14,10 +14,16 @@
 //   - fixtureMode 1: fixtures/sampleModel.js as the model. 2: raw fixtures through EcParse.buildModel
 //     ("now" pinned to the fixture's lastUpdated so the test alerts never expire).
 //   - Reacts to changes of fixtureMode, cityPageId, alertBbox, refreshMinutes and the two link URLs.
+//   - Language (en/fr): the raw city/alerts JSON is kept, so a language change just rebuilds the model.
+//   - Air quality (showAqhi): after the weather is in, a separate, optional request pair (nearest AQHI station's
+//     latest reading, then its forecast) fills model.aqhi. It has its own generation and 15 s watchdog and can
+//     never delay, replace or fail the weather: any problem just leaves the last good reading (or null).
 import QtQuick
 import org.kde.plasma.plasmoid
 
 import "../code/ecparse.js" as EcParse
+import "../code/cities.js" as Cities
+import "../code/cityconfig.js" as CityConfig
 import "../fixtures/sampleModel.js" as SampleModel
 import "../fixtures/citypageToronto.js" as CityFixture
 import "../fixtures/alertsTorontoSample.js" as AlertsFixture
@@ -51,6 +57,18 @@ Item {
     readonly property string cfgForecastUrl: String(Plasmoid.configuration.forecastPageUrl || "")
     readonly property string cfgAlertsUrl: String(Plasmoid.configuration.alertsPageUrl || "")
 
+    readonly property string cfgLang: Plasmoid.configuration.language === "fr" ? "fr" : "en"
+    readonly property bool cfgAqhi: Plasmoid.configuration.showAqhi === true
+
+    onCfgLangChanged: rebuildModel()
+    onCfgAqhiChanged: {
+        if (cfgAqhi) {
+            startAqhi()
+        } else {
+            clearAqhi()
+            rebuildModel()
+        }
+    }
     onCfgModeChanged: configDebounce.restart()
     onCfgCityIdChanged: configDebounce.restart()
     onCfgBboxChanged: configDebounce.restart()
@@ -69,9 +87,126 @@ Item {
     property var currentReq: null            // the in-flight request record (see startFetch)
     property int lastMode: -1
     property string lastPlace: ""            // city + alert area the model belongs to
+    property var rawCity: null               // JSON behind the current live model (kept for language changes)
+    property var rawAlerts: null             // null = the city page warnings were used
+    property var aqhiObs: null               // last good AQHI observations / forecast JSON
+    property var aqhiFc: null
+    property int aqhiGen: 0                  // bumps on every AQHI fetch/abort; stale callbacks are ignored
+    property var aqhiXhrs: []
 
     function links() {
         return { forecast: cfgForecastUrl, alerts: cfgAlertsUrl }
+    }
+
+    // Model for the raw JSON in the configured language, with the AQHI block when asked for. Never throws.
+    function buildFrom(city, alerts) {
+        var aqhi = null
+        if (cfgAqhi && aqhiObs) {
+            var c = aqhiCity()
+            if (c) {
+                aqhi = EcParse.parseAqhi(aqhiObs, aqhiFc, c.lat, c.lon, cfgLang, Date.now())
+            }
+        }
+        try {
+            return EcParse.buildModel(city, alerts, Date.now(), links(), { lang: cfgLang, aqhi: aqhi })
+        } catch (e) {
+            console.warn("gpweather: buildModel threw: " + e)
+            return null
+        }
+    }
+
+    // Language or AQHI data changed: rebuild from what we already fetched (no network).
+    function rebuildModel() {
+        if (cfgMode === 2) {
+            refreshNow()
+            return
+        }
+        if (cfgMode !== 0 || rawCity === null || model === null) {
+            return
+        }
+        var built = buildFrom(rawCity, rawAlerts)
+        if (built) {
+            model = built
+        }
+    }
+
+    function aqhiCity() {
+        return CityConfig.byId(Cities.cities, cfgCityId)
+    }
+
+    function aqhiUrl() {
+        var c = aqhiCity()
+        var d = 0.35
+        var bbox = [c.lon - d, c.lat - d, c.lon + d, c.lat + d].map(function (n) { return n.toFixed(3) }).join(",")
+        return apiBase + "/aqhi-observations-realtime/items?f=json&latest=true&sortby=-observation_datetime&limit=60&bbox="
+               + encodeURIComponent(bbox)
+    }
+
+    // The newest forecast run of one station is its first ~40 rows when sorted newest publication first.
+    function aqhiForecastUrl(stationId) {
+        return apiBase + "/aqhi-forecasts-realtime/items?f=json&sortby=-publication_datetime,forecast_datetime&limit=40&location_id="
+               + encodeURIComponent(stationId)
+    }
+
+    function abortAqhi() {
+        aqhiGen++
+        aqhiWatchdog.stop()
+        var list = aqhiXhrs
+        aqhiXhrs = []
+        for (var i = 0; i < list.length; i++) {
+            try { list[i].abort() } catch (e) { }
+        }
+    }
+
+    function clearAqhi() {
+        abortAqhi()
+        aqhiObs = null
+        aqhiFc = null
+    }
+
+    function startAqhi() {
+        if (cfgMode !== 0 || !cfgAqhi || rawCity === null) {
+            return
+        }
+        var c = aqhiCity()
+        if (!c) {
+            clearAqhi()
+            rebuildModel()
+            return
+        }
+        abortAqhi()
+        var gen = aqhiGen
+        aqhiWatchdog.restart()
+        aqhiXhrs = [httpGet(aqhiUrl(), function (status, json, kind) {
+            if (gen !== root.aqhiGen) {
+                return
+            }
+            if (kind !== "" || !json || !json.features) {
+                console.warn("gpweather: AQHI request failed (" + (kind || "no features") + ", HTTP " + status + ")")
+                aqhiWatchdog.stop()
+                aqhiXhrs = []
+                return
+            }
+            root.aqhiObs = json
+            root.rebuildModel()
+            var id = EcParse.aqhiStationId(json, c.lat, c.lon, Date.now())
+            if (id === "") {
+                aqhiWatchdog.stop()
+                aqhiXhrs = []
+                return
+            }
+            aqhiXhrs = [httpGet(aqhiForecastUrl(id), function (status2, json2, kind2) {
+                if (gen !== root.aqhiGen) {
+                    return
+                }
+                aqhiWatchdog.stop()
+                aqhiXhrs = []
+                if (kind2 === "" && json2 && json2.features) {
+                    root.aqhiFc = json2
+                    root.rebuildModel()
+                }
+            })]
+        })]
     }
 
     function cityUrl() {
@@ -109,6 +244,9 @@ Item {
                 model = null
                 lastFetch = null
                 error = ""
+                rawCity = null
+                rawAlerts = null
+                clearAqhi()
             }
             lastMode = cfgMode
         }
@@ -119,11 +257,15 @@ Item {
                 model = null
                 lastFetch = null
                 error = ""
+                rawCity = null
+                rawAlerts = null
+                clearAqhi()
             }
             lastPlace = place
         }
         if (cfgMode === 1) {
             abortPending()
+            abortAqhi()
             model = SampleModel.data
             lastFetch = new Date()
             error = ""
@@ -131,9 +273,10 @@ Item {
         }
         if (cfgMode === 2) {
             abortPending()
+            abortAqhi()
             try {
                 var fixtureNow = Date.parse(CityFixture.data.properties.lastUpdated)
-                model = EcParse.buildModel(CityFixture.data, AlertsFixture.data, fixtureNow, links())
+                model = EcParse.buildModel(CityFixture.data, AlertsFixture.data, fixtureNow, links(), { lang: cfgLang })
                 lastFetch = new Date()
                 error = ""
             } catch (e) {
@@ -216,7 +359,7 @@ Item {
                     return
                 }
                 if (kind !== "" || !json || !json.features) {
-                    console.warn("ecweather: alerts request failed (" + (kind || "no features") + ", HTTP " + status
+                    console.warn("gpweather: alerts request failed (" + (kind || "no features") + ", HTTP " + status
                                  + "), using city page warnings")
                     json = null
                 }
@@ -240,22 +383,19 @@ Item {
         currentReq = null
         loading = false
         if (req.city) {
-            var built = null
-            try {
-                // req.alerts === null makes buildModel fall back to the city page warnings
-                built = EcParse.buildModel(req.city, req.alerts, Date.now(), links())
-            } catch (e) {
-                console.warn("ecweather: buildModel threw: " + e)
-                built = null
-            }
+            // req.alerts === null makes buildModel fall back to the city page warnings
+            var built = buildFrom(req.city, req.alerts)
             // A page with current conditions but no forecast (EC backend hiccup) must not blank the forecast we
             // have; it's only good enough when there's nothing else to show.
             if (built && (built.periods.length > 0 || (model === null && built.current.tempC !== null))) {
+                rawCity = req.city
+                rawAlerts = req.alerts
                 model = built
                 lastFetch = new Date()
                 error = ""
                 failCount = 0
                 scheduleNext(cfgRefreshMin * 60000)
+                startAqhi()
                 return
             }
             req.cityKind = "parse"
@@ -267,7 +407,7 @@ Item {
         error = msg
         failCount++
         var delay = Math.min(30000 * Math.pow(2, failCount - 1), cfgRefreshMin * 60000)
-        console.warn("ecweather: " + msg + "; retry in " + Math.round(delay / 1000) + " s")
+        console.warn("gpweather: " + msg + "; retry in " + Math.round(delay / 1000) + " s")
         scheduleNext(delay)
     }
 
@@ -283,7 +423,7 @@ Item {
         loading = false
         if (req && req.cityDone && req.city) {
             // City page arrived, only the alerts call hung: build with the city page warnings fallback.
-            console.warn("ecweather: alerts request timed out, using city page warnings")
+            console.warn("gpweather: alerts request timed out, using city page warnings")
             req.alerts = null
             req.alertsDone = true
             req.gen = generation
@@ -328,6 +468,13 @@ Item {
     }
 
     Timer {
+        id: aqhiWatchdog
+        interval: 15000
+        repeat: false
+        onTriggered: root.abortAqhi()
+    }
+
+    Timer {
         id: ticker
         interval: 60000
         repeat: true
@@ -351,5 +498,8 @@ Item {
         refreshNow()
     }
 
-    Component.onDestruction: abortPending()
+    Component.onDestruction: {
+        abortPending()
+        abortAqhi()
+    }
 }
